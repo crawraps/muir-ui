@@ -1,4 +1,4 @@
-# react-native-muir: design
+# @muir/ui: design
 
 A Material 3 component library for React Native whose theme is entirely the app's: colours, type, shape, spacing and motion. Components animate with Reanimated and respond to gestures.
 
@@ -14,9 +14,9 @@ Out: navigation, forms, icons beyond the few the components draw, storage, text 
 
 | Import | Holds | Extra peers |
 | --- | --- | --- |
-| `react-native-muir` | Theme and all components but Frost | None |
-| `react-native-muir/frost` | `Frost`, `useFrost` | `@shopify/react-native-skia` |
-| `react-native-muir/blur` | `BlurBackdrop`, for scrims and glass | `expo-blur` |
+| `@muir/ui` | Theme and all components but Frost | None |
+| `@muir/ui/frost` | `Frost`, `useFrost` | `@shopify/react-native-skia` |
+| `@muir/ui/blur` | `BlurBackdrop`, for scrims and glass | `expo-blur` |
 
 Required peers: `react`, `react-native`, `react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`, `react-native-safe-area-context`, `react-native-svg`, `react-native-keyboard-controller`.
 
@@ -95,7 +95,7 @@ type ModalStack = {
 }
 ```
 
-- By default the library handles Android's back button itself through `BackHandler`. `<OverlayHost back='external'>` turns that off for apps whose navigator reads `modalStack`, which is also how the back gesture preview works. `react-native-muir-navigation` accepts it as it is.
+- By default the library handles Android's back button itself through `BackHandler`. `<OverlayHost back='external'>` turns that off for apps whose navigator reads `modalStack`, which is also how the back gesture preview works. `@muir/navigation` accepts it as it is.
 
 ## Decisions
 
@@ -107,7 +107,7 @@ type ModalStack = {
 ## Risks
 
 - Screen readers: without `Modal`, the content behind an overlay has to be hidden from them by hand, differently on each platform.
-- Blur on Android needs the blurred content wrapped in `expo-blur`'s `BlurTargetView`. The API of `react-native-muir/blur` has to make that hard to forget.
+- Blur on Android needs the blurred content wrapped in `expo-blur`'s `BlurTargetView`. The API of `@muir/ui/blur` has to make that hard to forget.
 
 ## Order
 
