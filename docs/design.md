@@ -44,11 +44,15 @@ type ThemeProviderProps = {
 }
 
 function useTheme(): ThemeContextValue // theme, mode, scheme, motionStrength, effectsQuality, haptic and their setters
-function createStyles<T extends StyleSheet.NamedStyles<T>>(build: (theme: Theme) => T): () => T
+function createStyles<T extends NamedStyles<T>>(build: (theme: Theme) => T): () => T
+function mergeTheme(base: Theme, partial?: DeepPartial<Theme>): Theme
+function typeStyle(theme: Theme, scale: TypeScale, size: TypeScaleSize, family?: FontFamily): TextStyle
+const defaultTheme: Theme // dark, and the base of every theme
 ```
 
 - Tokens keep Material's names: `palette`, `typeface`, `shape`, `spacing`, `motion`, `opacity`, `glass`, `grain`, `layout`. **Every length is in density-independent pixels**, never `rem`.
-- `typeface` maps each family and weight to a font name, since variable fonts are unreliable. The library ships no fonts and defaults to the system's.
+- `typeface.fonts` maps each family (`brand`, `plain`, `monospace`) and weight to a font name, since variable fonts are unreliable. The library ships no fonts and defaults to the system's. `typeStyle(theme, scale, size, family?)` turns a step of the type scale into a text style, with the nearest weight the family has.
+- `motion` holds a `curve` of four numbers for effects, and a `bounce` for movement, which runs on springs.
 - `storage` is synchronous, so the first frame already has the right theme.
 - `createStyles` builds once per theme object. Apps use it too.
 
