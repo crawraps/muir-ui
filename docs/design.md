@@ -1,0 +1,116 @@
+# react-native-muir: design
+
+A Material 3 component library for React Native whose theme is entirely the app's: colours, type, shape, spacing and motion. Components animate with Reanimated and respond to gestures.
+
+It starts as a rebuild of little-fire's web library (`packages/frontend/ui`), keeping its behaviour and names where they make sense without a DOM.
+
+## Scope
+
+In: the theme, 23 components, overlays, and the preferences that affect how they look and move.
+
+Out: navigation, forms, icons beyond the few the components draw, storage, text in any language, and anything about a specific app.
+
+## Entry points
+
+| Import | Holds | Extra peers |
+| --- | --- | --- |
+| `react-native-muir` | Theme and all components but Frost | None |
+| `react-native-muir/frost` | `Frost`, `useFrost` | `@shopify/react-native-skia` |
+| `react-native-muir/blur` | `BlurBackdrop`, for scrims and glass | `expo-blur` |
+
+Required peers: `react`, `react-native`, `react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`, `react-native-safe-area-context`, `react-native-svg`, `react-native-keyboard-controller`.
+
+## Theme
+
+```tsx
+<ThemeProvider themes={{ light, dark }} storage={storage} haptics={haptics}>
+  <OverlayHost>{children}</OverlayHost>
+</ThemeProvider>
+```
+
+```ts
+type ThemeProviderProps = {
+  /** Partial themes merged over the built-in one. */
+  themes?: Record<string, DeepPartial<Theme>>
+  /** Which theme each mode uses. Defaults to `light` and `dark`. */
+  bind?: Partial<Record<ThemeMode, string>>
+  defaultMotionStrength?: MotionStrength
+  /** Defaults to `low` below Android 12, where live blur is slow, and `high` elsewhere. */
+  defaultEffectsQuality?: EffectsQuality
+  /** Keeps the person's choices between launches. Without it they last until the app closes. */
+  storage?: { get(key: string): string | null; set(key: string, value: string | null): void }
+  haptics?: (kind: 'tick' | 'select' | 'reject') => void
+  children?: ReactNode
+}
+
+function useTheme(): ThemeContextValue // theme, mode, scheme, motionStrength, effectsQuality, haptic and their setters
+function createStyles<T extends StyleSheet.NamedStyles<T>>(build: (theme: Theme) => T): () => T
+```
+
+- Tokens keep Material's names: `palette`, `typeface`, `shape`, `spacing`, `motion`, `opacity`, `glass`, `grain`, `layout`. **Every length is in density-independent pixels**, never `rem`.
+- `typeface` maps each family and weight to a font name, since variable fonts are unreliable. The library ships no fonts and defaults to the system's.
+- `storage` is synchronous, so the first frame already has the right theme.
+- `createStyles` builds once per theme object. Apps use it too.
+
+## Restyling a component
+
+On the web, consumers set CSS properties such as `--button-shape`. Here each component has a typed `tokens` prop with the same names:
+
+```tsx
+<Button variant='filled' tokens={{ shape: 2, labelColor: '#fff' }}>Save</Button>
+```
+
+- Order, later wins: component defaults, `variant` defaults, `theme.components.button`, the `tokens` prop.
+- `theme.components` restyles a component everywhere. It takes an object, or a function of the theme.
+- `style` reaches the root view and is for layout: margin, width, position.
+- A component documents only its own tokens. A nested one is reached through a prop that hands it over, like the button's `spinner`.
+- Every component passes `testID` and `ref` to its root.
+
+## Components
+
+| Group | Components |
+| --- | --- |
+| Actions | `Button`, `Group` |
+| Input | `TextField`, `SegmentedInput`, `FileInput`, `Checkbox`, `RadioButton`, `Switch`, `Slider`, `Select`, `SentenceSelect`, `Dropdown` |
+| Overlays | `BottomSheet`, `BottomSheetHost`, `Dialog`, `ConfirmDialog`, `DynamicModal`, `Toaster` with `createToastManager` |
+| Layout | `Pane`, `List`, `Snapper`, `StatusPanel` |
+| Feedback | `Progress`, `Loader`, `Frost` |
+
+- Inputs are controlled and know nothing of forms: `value`, `onValueChange`, `onBlur`, `error`, `disabled`.
+- `FileInput` takes `pick: () => Promise<FileValue | null>`, so the library needs no picker. `FileValue` is `{ uri: string; name: string; size: number | null; mimeType: string | null }`.
+- `Select` and `Dropdown` open a sheet on compact windows and an anchored menu from `medium`.
+
+## Overlays
+
+- `<OverlayHost>` sits at the root and draws sheets, dialogs, menus and toasts above the app. Components do not use React Native's `Modal`, which opens a separate window: nothing in the app could draw above it.
+- `modalStack` lists the open overlays, latest last:
+
+```ts
+type ModalStack = {
+  readonly size: number
+  subscribe(listener: () => void): () => void
+  closeTop(): void
+  /** Starts a preview of closing the top one; `null` when it has none. */
+  previewTop(): { progress(progress: number): void; commit(): void; cancel(): void } | null
+}
+```
+
+- By default the library handles Android's back button itself through `BackHandler`. `<OverlayHost back='external'>` turns that off for apps whose navigator reads `modalStack`, which is also how the back gesture preview works. `react-native-muir-navigation` accepts it as it is.
+
+## Decisions
+
+- **A new API, not the web one with a different renderer.** Handlers are `onPress` and `onValueChange`; there are no class names or DOM attributes.
+- **Android's ripple on both platforms**, drawn by us, so pressing looks the same everywhere.
+- **Our own sheet and not `@gorhom/bottom-sheet`**: ours pushes content up instead of covering it, and joins the back preview.
+- Hover is supported for iPad pointers and Android mice, but nothing depends on it.
+
+## Risks
+
+- Screen readers: without `Modal`, the content behind an overlay has to be hidden from them by hand, differently on each platform.
+- Blur on Android needs the blurred content wrapped in `expo-blur`'s `BlurTargetView`. The API of `react-native-muir/blur` has to make that hard to forget.
+
+## Order
+
+1. Repository setup, theme, `createStyles`.
+2. `OverlayHost`, `Button`, text input, loader: enough to try the token system before 20 components copy it.
+3. The remaining components, then Frost and blur.
