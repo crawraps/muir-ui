@@ -9,7 +9,7 @@ export interface ListItemTokens {
   labelColor: string
   /** The description. */
   descriptionColor: string
-  /** A prefix or postfix that is plain text. */
+  /** Text in the prefix and postfix. */
   textColor: string
   /** Height with content that fits in it. */
   minHeight: number
@@ -29,19 +29,23 @@ export interface ListItemTokens {
   disabledOpacity: number
 }
 
-/** What every row shows: the prefix, the label over its description, and the postfix. */
+/**
+ * What every row shows: the prefix, the label over its description, and the postfix.
+ *
+ * Strings and numbers in them get a text style, also in arrays and fragments. Other nodes render as they are, so text that a custom component renders by itself needs its own `Text`.
+ */
 export interface ListItemContentProps {
   /**
-   * Before the label, such as an icon or an avatar. A string or number shows as small text.
+   * Before the label, such as an icon or an avatar. Text in it is small, and wraps at half the row.
    *
    * A row that can be pressed is one element to a screen reader, and VoiceOver cannot reach a control inside it. Such a control belongs in a `ListItem`.
    */
   prefix?: ReactNode
-  /** What the row is about. A string or number gets the label's text style. Other nodes render as they are. */
+  /** What the row is about. */
   label: ReactNode
-  /** Under the label. A string or number gets the description's text style and keeps to three lines. Other nodes render as they are. */
+  /** Under the label. Text in it keeps to three lines. */
   description?: ReactNode
-  /** After the label, such as a value or an icon. A string or number shows as small text. For a control, see `prefix`. */
+  /** After the label, such as a value or an icon. Text in it is small, and wraps at half the row. For a control, see `prefix`. */
   postfix?: ReactNode
   /** Fades the content, and ignores presses on a row that takes them. */
   disabled?: boolean

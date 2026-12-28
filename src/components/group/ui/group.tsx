@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { childItems } from '../../../shared/children'
 import { CornersContext, groupCorners, useGroupShare } from '../../../shared/corners'
 import { useGroupTokens } from '../config/tokens'
-import { groupItems } from '../lib/group-items'
 import type { GroupProps } from '../model/properties'
 
 /**
@@ -13,7 +13,7 @@ import type { GroupProps } from '../model/properties'
 export function Group({ orientation = 'horizontal', uneven = false, tokens, style, children, ...props }: GroupProps) {
   const { outerShape, innerShape, gap } = useGroupTokens(tokens)
   const share = useGroupShare()
-  const items = groupItems(children)
+  const items = childItems(children)
   const count = items.length
   const places = useMemo(
     () =>

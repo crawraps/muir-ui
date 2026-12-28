@@ -1,6 +1,7 @@
-import { Children } from 'react'
+import { Fragment } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
+import { joinText } from '../../../shared/children'
 import { alpha } from '../../../shared/color'
 import { CornersReset, useCorners, useGroupShare } from '../../../shared/corners'
 import { springTo, timingTo, useEffects, useSpatial } from '../../../shared/motion'
@@ -8,7 +9,6 @@ import { PressSurface } from '../../../shared/press'
 import { typeStyle, useTheme } from '../../../theming'
 import { Spinner } from '../../loader'
 import { useButtonTokens } from '../config/tokens'
-import { joinText } from '../lib/join-text'
 import { textOf } from '../lib/text-of'
 import { LabelColorContext } from '../model/label-color'
 import type { ButtonProps } from '../model/properties'
@@ -67,7 +67,9 @@ export function Button({
         <CornersReset>
           <LabelColorContext value={labelColor}>
             <Animated.View style={[styles.label, { gap: theme.spacing.xs }, labelStyle]}>
-              {Children.map(joinText(children), node => (typeof node === 'string' ? <Text style={[textStyle, styles.text, { color: labelColor }]}>{node}</Text> : node))}
+              {joinText(children).map(({ key, node }) => (
+                <Fragment key={key}>{typeof node === 'string' ? <Text style={[textStyle, styles.text, { color: labelColor }]}>{node}</Text> : node}</Fragment>
+              ))}
             </Animated.View>
             <Animated.View aria-hidden style={[styles.indicator, indicatorStyle]}>
               {spinner ?? (

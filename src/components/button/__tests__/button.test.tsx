@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { createRef, type ReactNode } from 'react'
+import { createElement, createRef, Fragment, type ReactNode } from 'react'
 import { Text, View, type ViewInstance } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Button, type ButtonTokens, type ButtonVariant, defaultTheme, Group, ThemeProvider, useCorners, useLabelColor } from '../../../index'
@@ -26,6 +26,11 @@ function withButton(button: Partial<ButtonTokens>) {
 
 function Icon() {
   return <View style={[{ backgroundColor: useLabelColor() }, useCorners(99)]} testID='icon' />
+}
+
+/** What `<>Save {count}</>` compiles to. */
+function fragment(...children: ReactNode[]) {
+  return createElement(Fragment, null, ...children)
 }
 
 describe('Button', () => {
@@ -183,6 +188,18 @@ describe('Button', () => {
 
     expect(screen.getByText('Save 3 files')).toHaveStyle({ color: palette['on-surface'], fontSize: 13 })
     expect(screen.getByText('now')).not.toHaveStyle({ fontSize: 13 })
+  })
+
+  it('joins text in fragments, and names itself by it while pending', async () => {
+    const label = fragment(fragment(<Icon />, 'Save'), fragment('d ', 3), <Text>now</Text>)
+    const { rerender } = await render(<Button>{label}</Button>, { wrapper })
+
+    expect(screen.getByText('Saved 3')).toHaveStyle({ color: palette['on-surface'], fontSize: 13 })
+    expect(screen.getByText('now')).not.toHaveStyle({ fontSize: 13 })
+    expect(screen.getByTestId('icon')).toBeTruthy()
+
+    await rerender(<Button pending>{label}</Button>)
+    expect(screen.getByRole('button', { name: 'Saved 3 now' })).toBeTruthy()
   })
 
   it('gives its label colour to its content', async () => {

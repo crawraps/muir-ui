@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { StyleSheet, Text, type TextStyle, View } from 'react-native'
+import { type ChildItem, joinText } from '../../../shared/children'
 import { typeStyle, useTheme } from '../../../theming'
 import type { ListItemContentProps, ListItemTokens } from '../model/properties'
 
@@ -15,39 +16,53 @@ export interface ItemContentProps extends ListItemContentProps {
 export function ItemContent({ prefix, label, description, postfix, disabled = false, tokens, footer, indicator }: ItemContentProps) {
   const { theme } = useTheme()
   const { labelColor, descriptionColor, textColor, minHeight, paddingInline, paddingBlock, gap, disabledOpacity } = tokens
-  const sideTextStyle = [typeStyle(theme, 'label', 'small'), styles.sideText, { color: textColor }]
 
   return (
     <View style={[styles.root, { minHeight, paddingHorizontal: paddingInline, paddingVertical: paddingBlock, gap }, disabled && { opacity: disabledOpacity }]}>
-      {isShown(prefix) && <View style={[styles.side, { gap: theme.spacing.xs }]}>{withText(prefix, sideTextStyle)}</View>}
+      <Side color={textColor}>{prefix}</Side>
       <View style={styles.text}>
-        {withText(label, [typeStyle(theme, 'body', 'large'), { color: labelColor }])}
-        {isShown(description) && withText(description, [typeStyle(theme, 'body', 'medium'), { color: descriptionColor }], 3)}
+        {withText(joinText(label), [typeStyle(theme, 'body', 'large'), { color: labelColor }])}
+        {withText(joinText(description), [typeStyle(theme, 'body', 'medium'), { color: descriptionColor }], 3)}
         {footer}
       </View>
-      {isShown(postfix) && <View style={[styles.side, { gap: theme.spacing.xs }]}>{withText(postfix, sideTextStyle)}</View>}
+      <Side color={textColor}>{postfix}</Side>
       {indicator}
     </View>
   )
 }
 
-function isShown(node: ReactNode): boolean {
-  return node !== undefined && node !== null && typeof node !== 'boolean' && node !== ''
+/** The prefix or the postfix, left out while it is empty. */
+function Side({ color, children }: { color: string; children: ReactNode }) {
+  const { theme } = useTheme()
+  const items = joinText(children)
+  if (items.length === 0) return null
+  const holdsText = items.some(({ node }) => typeof node === 'string')
+
+  return (
+    <View style={[styles.side, holdsText && styles.textSide, { gap: theme.spacing.xs }]}>{withText(items, [typeStyle(theme, 'label', 'small'), styles.sideText, { color }])}</View>
+  )
 }
 
-function withText(node: ReactNode, style: TextStyle[], numberOfLines?: number): ReactNode {
-  if (typeof node !== 'string' && typeof node !== 'number') return node
-  return (
-    <Text numberOfLines={numberOfLines} style={style}>
-      {node}
-    </Text>
-  )
+function withText(items: ChildItem[], style: TextStyle[], numberOfLines?: number): ReactNode {
+  return items.map(({ key, node }) => (
+    <Fragment key={key}>
+      {typeof node === 'string' ? (
+        <Text numberOfLines={numberOfLines} style={style}>
+          {node}
+        </Text>
+      ) : (
+        node
+      )}
+    </Fragment>
+  ))
 }
 
 const styles = StyleSheet.create({
   // As tall as the tile, which a list with a height of its own stretches
   root: { flexGrow: 1, flexDirection: 'row', alignItems: 'center' },
   side: { flexShrink: 0, flexDirection: 'row', alignItems: 'center' },
-  sideText: { fontVariant: ['tabular-nums'] },
+  // Half of the row inside its padding, so long text leaves room for the label
+  textSide: { flexShrink: 1, maxWidth: '50%' },
+  sideText: { flexShrink: 1, fontVariant: ['tabular-nums'] },
   text: { flex: 1 },
 })

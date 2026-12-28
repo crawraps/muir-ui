@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { type ComponentType, createRef, type ReactNode } from 'react'
-import { Text, View, type ViewInstance } from 'react-native'
+import { type ComponentType, createElement, createRef, Fragment, type ReactNode } from 'react'
+import { StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import {
   defaultTheme,
@@ -52,6 +52,11 @@ function Content() {
 
 function Action() {
   return <ItemAction {...slots} tokens={useListItemTokens(undefined)} />
+}
+
+/** What `<>Step {count}</>` compiles to. */
+function fragment(...children: ReactNode[]) {
+  return createElement(Fragment, null, ...children)
 }
 
 /** The row's layout: the label sits in a column, and the column in the row. */
@@ -129,7 +134,7 @@ describe('List', () => {
     expect(ref.current).toBeTruthy()
   })
 
-  it('has no role, which would make TalkBack read every row at once', async () => {
+  it('has no role, which on Android would name it by the text of the rows that cannot be pressed', async () => {
     await render(
       <List testID='list'>
         <ListItem label='One' testID='one' />
@@ -160,11 +165,51 @@ describe.each(ROWS)('%s', (_, Row) => {
   })
 
   it('lays several nodes of a side out in a row', async () => {
-    await render(<Row label='Label' postfix={<View testID='postfix' />} prefix={<View testID='prefix' />} />, { wrapper })
+    const pair = (id: string) => (
+      <>
+        <View testID={id} />
+        <View testID={`${id} 2`} />
+      </>
+    )
+    await render(<Row label='Label' postfix={pair('postfix')} prefix={pair('prefix')} />, { wrapper })
 
     for (const id of ['prefix', 'postfix']) {
-      expect(screen.getByTestId(id).parent).toHaveStyle({ flexDirection: 'row', alignItems: 'center', gap: defaultTheme.spacing.xs, flexShrink: 0 })
+      const side = screen.getByTestId(id).parent
+      expect(side?.children).toEqual([screen.getByTestId(id), screen.getByTestId(`${id} 2`)])
+      expect(side).toHaveStyle({ flexDirection: 'row', alignItems: 'center', gap: defaultTheme.spacing.xs, flexShrink: 0 })
+      expect(side).not.toHaveStyle({ maxWidth: '50%' })
     }
+  })
+
+  it('a side that holds text shrinks and takes at most half the row', async () => {
+    await render(<Row label='Label' postfix='Long postfix' prefix='Prefix' />, { wrapper })
+
+    for (const text of ['Prefix', 'Long postfix']) {
+      expect(screen.getByText(text)).toHaveStyle({ flexShrink: 1 })
+      expect(screen.getByText(text).parent).toHaveStyle({ flexShrink: 1, maxWidth: '50%' })
+    }
+  })
+
+  it('text beside an icon shrinks with its side', async () => {
+    await render(<Row label='Label' postfix={fragment(<View testID='icon' />, 'Long postfix')} />, { wrapper })
+
+    expect(screen.getByText('Long postfix')).toHaveStyle({ flexShrink: 1 })
+    expect(screen.getByTestId('icon').parent).toHaveStyle({ flexShrink: 1, maxWidth: '50%' })
+  })
+
+  it('joins text in arrays and fragments, in every slot', async () => {
+    await render(
+      <Row description={['a', 'b', <View key='mark' testID='mark' />, 'c']} label={fragment('Step ', 3, fragment(' of ', 5))} postfix={fragment(3, ' min')} prefix={['#', 1]} />,
+      { wrapper },
+    )
+
+    expect(screen.getByText('Step 3 of 5')).toHaveStyle({ fontSize: 16, color: palette['on-surface'] })
+    for (const text of ['ab', 'c']) {
+      expect(screen.getByText(text)).toHaveStyle({ fontSize: 14, color: palette['on-surface-variant'] })
+      expect(screen.getByText(text).props.numberOfLines).toBe(3)
+    }
+    expect(screen.getByTestId('mark')).toBeTruthy()
+    for (const text of ['3 min', '#1']) expect(screen.getByText(text)).toHaveStyle({ fontSize: 11 })
   })
 
   it('has a text style for its label and description, a node renders as it is', async () => {
@@ -193,14 +238,25 @@ describe.each(ROWS)('%s', (_, Row) => {
     await render(
       <>
         <Row description={false} label='Empty' postfix={null} prefix={false} />
+        <Row description='' label='Blank' postfix='' prefix='' />
+        <Row description='No label' label='' />
         <Row description={0} label='Zero' />
       </>,
       { wrapper },
     )
 
-    expect(contentOf('Empty')?.children).toHaveLength(1)
-    expect(screen.getByText('Empty').parent?.children).toHaveLength(1)
+    for (const label of ['Empty', 'Blank']) {
+      expect(contentOf(label)?.children).toHaveLength(1)
+      expect(screen.getByText(label).parent?.children).toHaveLength(1)
+    }
+    expect(screen.getByText('No label').parent?.children).toHaveLength(1)
     expect(screen.getByText('0')).toHaveStyle({ fontSize: 14 })
+  })
+
+  it('shows a zero as its label, prefix and postfix', async () => {
+    await render(<Row label={0} postfix={0} prefix={0} />, { wrapper })
+
+    expect(screen.getAllByText('0').map(text => StyleSheet.flatten(text.props.style).fontSize)).toEqual([11, 16, 11])
   })
 
   it('a disabled row dims its content, not its tile', async () => {

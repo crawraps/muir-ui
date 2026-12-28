@@ -86,7 +86,7 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - Strings in a `Button` get the label's text style; other nodes render as they are. `useLabelColor()` gives an icon the label's colour.
 - A list row shows a `prefix`, a `label` over a `description`, and a `postfix`. Its `testID`, `ref` and `style` reach the tile; the role and the accessibility props go to the pressable inside.
 - A row that can be pressed is one element to a screen reader, so a control in it is out of VoiceOver's reach. Such a control goes in a `ListItem`.
-- `List` sets no role: React Native would name it on Android by the text of all its rows, and has no list role on iOS.
+- `List` sets no role. On Android, React Native would then name it by the text of its rows that cannot be focused: every `ListItem`, but no `ListButton` or `ListLink`. TalkBack is expected to read that name first, which no device has confirmed. On iOS React Native has no list role.
 - Inputs are controlled and know nothing of forms: `value`, `onValueChange`, `onBlur`, `error`, `disabled`.
 - `FileInput` takes `pick: () => Promise<FileValue | null>`, so the library needs no picker. `FileValue` is `{ uri: string; name: string; size: number | null; mimeType: string | null }`.
 - `Select` and `Dropdown` open a sheet on compact windows and an anchored menu from `medium`.

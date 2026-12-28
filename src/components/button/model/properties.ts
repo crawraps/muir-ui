@@ -42,7 +42,7 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children' |
   /** For layout, such as margin and width. */
   style?: StyleProp<ViewStyle>
   /**
-   * Strings and numbers get the label's text style. Other nodes render as they are.
+   * Strings and numbers get the label's text style, also in arrays and fragments. Other nodes render as they are, so text that a custom component renders by itself needs its own `Text`.
    *
    * A pending button is named by the text in here. Text that a custom component renders by itself cannot be read, so such a button needs an `accessibilityLabel`.
    */

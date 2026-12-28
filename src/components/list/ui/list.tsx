@@ -9,6 +9,6 @@ export function List({ style, ...props }: ListProps) {
   // `marginHorizontal` would beat a `margin` given here
   const ownMargin = StyleSheet.flatten(style)?.margin !== undefined
 
-  // It has no `role`: Android would then name the list by the text of all its rows, and TalkBack would read that first
+  // It has no `role`: Android would then name the list by the text of its rows that cannot be pressed, which TalkBack is expected to read first
   return <Group {...props} orientation='vertical' style={[!ownMargin && { marginHorizontal: 0 - bleed }, style]} />
 }
