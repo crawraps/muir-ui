@@ -1,5 +1,6 @@
 import type { ButtonTokens } from '../../components/button'
 import type { GroupTokens } from '../../components/group'
+import type { ListItemTokens } from '../../components/list'
 import type { FlameTokens, SpinnerTokens } from '../../components/loader'
 import type { PaneTokens } from '../../components/pane'
 import type { Theme } from './types'
@@ -9,6 +10,7 @@ export interface ComponentTokens {
   button: ButtonTokens
   flame: FlameTokens
   group: GroupTokens
+  listItem: ListItemTokens
   pane: PaneTokens
   spinner: SpinnerTokens
 }
