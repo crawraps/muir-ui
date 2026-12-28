@@ -24,7 +24,7 @@ Required peers: `react`, `react-native`, `react-native-reanimated`, `react-nativ
 
 ```tsx
 <ThemeProvider themes={{ light, dark }} storage={storage} haptics={haptics}>
-  <OverlayHost>{children}</OverlayHost>
+  <OverlayHost closeLabel='Close'>{children}</OverlayHost>
 </ThemeProvider>
 ```
 
@@ -93,7 +93,10 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 
 ## Overlays
 
-- `<OverlayHost>` sits at the root and draws sheets, dialogs, menus and toasts above the app. Components do not use React Native's `Modal`, which opens a separate window: nothing in the app could draw above it.
+- `<OverlayHost closeLabel='Close'>` sits at the root and draws sheets, dialogs, menus and toasts above the app. Components do not use React Native's `Modal`, which opens a separate window: nothing in the app could draw above it.
+- It brings Gesture Handler's root view and the providers of Keyboard Controller and Teleport, so the app adds none of them. The app does supply a `SafeAreaProvider` around it; Expo Router already has one.
+- `closeLabel` names the close buttons for screen readers, since the library has no texts of its own.
+- While a dialog or a sheet is drawn above the app, screen readers reach only the newest one, and the toasts.
 - `modalStack` lists the open overlays, latest last:
 
 ```ts
@@ -106,6 +109,7 @@ type ModalStack = {
 }
 ```
 
+- An overlay leaves the stack as it starts closing, so a second press on back goes to the one below it.
 - By default the library handles Android's back button itself through `BackHandler`. `<OverlayHost back='external'>` turns that off for apps whose navigator reads `modalStack`, which is also how the back gesture preview works. `@uilim/navigation` accepts it as it is.
 
 ## Decisions
@@ -118,7 +122,7 @@ type ModalStack = {
 
 ## Risks
 
-- Screen readers: without `Modal`, the content behind an overlay has to be hidden from them by hand, differently on each platform.
+- Screen readers: without `Modal`, the content behind an overlay is hidden from them by hand, differently on each platform. Only a device shows whether VoiceOver and TalkBack respect it.
 - Blur on Android needs the blurred content wrapped in `expo-blur`'s `BlurTargetView`. The API of `@uilim/native-ui/blur` has to make that hard to forget.
 
 ## Order

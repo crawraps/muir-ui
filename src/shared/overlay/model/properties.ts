@@ -1,0 +1,41 @@
+import type { ReactElement, ReactNode, Ref } from 'react'
+import type { StyleProp, ViewInstance, ViewStyle } from 'react-native'
+
+export interface OverlayHostProps {
+  /** Names the close buttons of sheets, dialogs and toasts for screen readers, such as 'Close'. */
+  closeLabel: string
+  /** Who answers Android's back button: the library, or a navigator reading `modalStack`. Defaults to `internal`. */
+  back?: 'internal' | 'external'
+  /** The app. */
+  children?: ReactNode
+}
+
+/** What opened or closed a modal: its trigger, a button in it, a press on the scrim, Android's back, or a drag. */
+export type OpenChangeReason = 'trigger' | 'close' | 'scrim' | 'back' | 'drag'
+
+/** What a dialog and a bottom sheet share. */
+export interface ModalProps {
+  /** The element that opens the modal, usually a `Button`. It keeps its own `onPress`. Leave it out to control the modal with `open`. */
+  trigger?: ReactElement<{ onPress?: (...args: never[]) => void }>
+  /** The modal's title. A dialog shows it; a bottom sheet uses it as its accessible name only. */
+  label?: string
+  /** Whether the scrim, back, dragging and the close button close it. Defaults to `true`. */
+  allowDismissing?: boolean
+  /** Controls the modal. It stays open until this turns `false`, whatever `onOpenChange` was told. */
+  open?: boolean
+  /** Whether an uncontrolled modal starts open. */
+  defaultOpen?: boolean
+  /** Runs when the modal opens or closes, or asks a parent that controls it to. Dismissals blocked by `allowDismissing` do not reach it. */
+  onOpenChange?(open: boolean, reason: OpenChangeReason): void
+  /** Takes back instead of closing the modal, even while dismissing is not allowed. The modal stays open until `open` closes it. */
+  onBack?(): void
+  /** Runs after the opening or closing animation ends. */
+  onOpenChangeComplete?(open: boolean): void
+  /** Names the close button for screen readers. Defaults to the `OverlayHost`'s. */
+  closeLabel?: string
+  children?: ReactNode
+  /** For layout, such as margin and width. */
+  style?: StyleProp<ViewStyle>
+  testID?: string
+  ref?: Ref<ViewInstance>
+}
