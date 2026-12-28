@@ -15,17 +15,17 @@ export interface ItemContentProps extends ListItemContentProps {
 export function ItemContent({ prefix, label, description, postfix, disabled = false, tokens, footer, indicator }: ItemContentProps) {
   const { theme } = useTheme()
   const { labelColor, descriptionColor, textColor, minHeight, paddingInline, paddingBlock, gap, disabledOpacity } = tokens
-  const sideStyle = [typeStyle(theme, 'label', 'small'), styles.sideText, { color: textColor }]
+  const sideTextStyle = [typeStyle(theme, 'label', 'small'), styles.sideText, { color: textColor }]
 
   return (
     <View style={[styles.root, { minHeight, paddingHorizontal: paddingInline, paddingVertical: paddingBlock, gap }, disabled && { opacity: disabledOpacity }]}>
-      {isShown(prefix) && <View style={styles.side}>{withText(prefix, sideStyle)}</View>}
+      {isShown(prefix) && <View style={[styles.side, { gap: theme.spacing.xs }]}>{withText(prefix, sideTextStyle)}</View>}
       <View style={styles.text}>
         {withText(label, [typeStyle(theme, 'body', 'large'), { color: labelColor }])}
         {isShown(description) && withText(description, [typeStyle(theme, 'body', 'medium'), { color: descriptionColor }], 3)}
         {footer}
       </View>
-      {isShown(postfix) && <View style={styles.side}>{withText(postfix, sideStyle)}</View>}
+      {isShown(postfix) && <View style={[styles.side, { gap: theme.spacing.xs }]}>{withText(postfix, sideTextStyle)}</View>}
       {indicator}
     </View>
   )
@@ -47,7 +47,7 @@ function withText(node: ReactNode, style: TextStyle[], numberOfLines?: number): 
 const styles = StyleSheet.create({
   // As tall as the tile, which a list with a height of its own stretches
   root: { flexGrow: 1, flexDirection: 'row', alignItems: 'center' },
-  side: { flexShrink: 0 },
+  side: { flexShrink: 0, flexDirection: 'row', alignItems: 'center' },
   sideText: { fontVariant: ['tabular-nums'] },
   text: { flex: 1 },
 })

@@ -159,6 +159,14 @@ describe.each(ROWS)('%s', (_, Row) => {
     expect(screen.getByTestId('prefix')).toBeTruthy()
   })
 
+  it('lays several nodes of a side out in a row', async () => {
+    await render(<Row label='Label' postfix={<View testID='postfix' />} prefix={<View testID='prefix' />} />, { wrapper })
+
+    for (const id of ['prefix', 'postfix']) {
+      expect(screen.getByTestId(id).parent).toHaveStyle({ flexDirection: 'row', alignItems: 'center', gap: defaultTheme.spacing.xs, flexShrink: 0 })
+    }
+  })
+
   it('has a text style for its label and description, a node renders as it is', async () => {
     await render(
       <>
