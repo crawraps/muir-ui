@@ -127,6 +127,25 @@ describe('Group', () => {
     expect(shareOf('a')).toBeUndefined()
   })
 
+  it('takes its own share inside another group, and gives its children its own corners and share', async () => {
+    await render(
+      <Group>
+        <Group orientation='vertical' testID='inner'>
+          <Tile id='a' />
+          <Tile id='b' />
+        </Group>
+        <Group style={{ flex: 2 }} testID='wide' />
+      </Group>,
+      { wrapper: ThemeProvider },
+    )
+
+    expect(screen.getByTestId('inner')).toHaveStyle({ flex: 1 })
+    expect(screen.getByTestId('wide')).toHaveStyle({ flex: 2 })
+    expect(screen.getByTestId('a')).toHaveStyle(corners(12, 12, 4, 4))
+    expect(screen.getByTestId('b')).toHaveStyle(corners(4, 4, 12, 12))
+    expect(shareOf('a')).toEqual({ flexGrow: 1 })
+  })
+
   it('draws no view around its children', async () => {
     await render(
       <Group testID='group'>

@@ -69,6 +69,31 @@ describe('Pane', () => {
     expect(ref.current).toBeTruthy()
   })
 
+  it('a scrolling pane grows only when its share or style says so', async () => {
+    const { rerender } = await render(<Pane scroll testID='pane' />, { wrapper: ThemeProvider })
+    expect(screen.getByTestId('pane')).toHaveStyle({ flexGrow: 0 })
+
+    await rerender(<Pane scroll style={{ flex: 2 }} testID='pane' />)
+    expect(screen.getByTestId('pane')).toHaveStyle({ flex: 2, flexGrow: 2 })
+
+    await rerender(<Pane scroll style={{ flexGrow: 3 }} testID='pane' />)
+    expect(screen.getByTestId('pane')).toHaveStyle({ flexGrow: 3 })
+
+    await rerender(
+      <Group>
+        <Pane scroll testID='pane' />
+      </Group>,
+    )
+    expect(screen.getByTestId('pane')).toHaveStyle({ flex: 1, flexGrow: 1 })
+
+    await rerender(
+      <Group orientation='vertical'>
+        <Pane scroll testID='pane' />
+      </Group>,
+    )
+    expect(screen.getByTestId('pane')).toHaveStyle({ flexGrow: 1 })
+  })
+
   it('pads the scrolled content, not the scroll view around it', async () => {
     await render(
       <Pane scroll testID='pane'>

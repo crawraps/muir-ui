@@ -18,8 +18,10 @@ export function Pane({ variant = 'surface', scroll = false, tokens, style, child
   )
 
   if (scroll) {
+    // A ScrollView grows by default, and its `flexGrow` would win over a `flex` given here
+    const flex = StyleSheet.flatten([share, style])?.flex ?? 0
     return (
-      <ScrollView {...props} contentContainerStyle={{ padding }} ref={ref as Ref<ScrollViewInstance>} style={[surface, share, style]}>
+      <ScrollView {...props} contentContainerStyle={{ padding }} ref={ref as Ref<ScrollViewInstance>} style={[surface, { flexGrow: Math.max(flex, 0) }, share, style]}>
         {content}
       </ScrollView>
     )

@@ -5,7 +5,7 @@ import { Text, View, type ViewStyle } from 'react-native'
 const meta: Meta<typeof Group> = {
   title: 'Actions/Group',
   component: Group,
-  args: { orientation: 'horizontal', uneven: false, tokens: { outerShape: 12, innerShape: 4, gap: 2 } },
+  args: { orientation: 'horizontal', uneven: false },
   argTypes: {
     orientation: { control: 'select', options: ['horizontal', 'vertical'] },
     uneven: { control: 'boolean' },
@@ -33,6 +33,8 @@ export const Horizontal: StoryObj<typeof Group> = {}
 export const Uneven: StoryObj<typeof Group> = { args: { uneven: true } }
 
 export const Vertical: StoryObj<typeof Group> = { args: { orientation: 'vertical' } }
+
+export const Tokens: StoryObj<typeof Group> = { args: { tokens: { outerShape: 28, innerShape: 0, gap: 8 } } }
 
 function Tile({ label, style }: { label: string; style?: ViewStyle | false }) {
   const styles = useStyles()

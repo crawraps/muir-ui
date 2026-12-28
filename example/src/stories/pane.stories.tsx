@@ -7,7 +7,7 @@ const LINES = Array.from({ length: 40 }, (_, index) => `Line ${index + 1}`)
 const meta: Meta<typeof Pane> = {
   title: 'Layout/Pane',
   component: Pane,
-  args: { variant: 'surface', scroll: false, tokens: { shape: 16, padding: 24 } },
+  args: { variant: 'surface', scroll: false },
   argTypes: {
     variant: { control: 'select', options: ['surface', 'list'] },
     scroll: { control: 'boolean' },
@@ -37,6 +37,8 @@ export const Surface: StoryObj<typeof Pane> = {}
 export const List: StoryObj<typeof Pane> = { args: { variant: 'list' } }
 
 export const Scrolling: StoryObj<typeof Pane> = { args: { scroll: true } }
+
+export const Tokens: StoryObj<typeof Pane> = { args: { tokens: { shape: 4, padding: 40 } } }
 
 const useStyles = createStyles(theme => ({
   story: { flex: 1, padding: theme.spacing.s },

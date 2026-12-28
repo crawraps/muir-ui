@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { CornersContext, groupCorners } from '../../../shared/corners'
+import { CornersContext, groupCorners, useGroupShare } from '../../../shared/corners'
 import { useGroupTokens } from '../config/tokens'
 import { groupItems } from '../lib/group-items'
 import type { GroupProps } from '../model/properties'
@@ -8,9 +8,11 @@ import type { GroupProps } from '../model/properties'
 /**
  * Joins controls into one shape: only the corners at its ends are fully round.
  * An app's own child takes its corners from `useCorners` and its even share from `useGroupShare`, or sets `flex` itself.
+ * To leave a child out, put the condition in the group: one that renders `null` itself still counts, and its neighbour keeps small corners.
  */
 export function Group({ orientation = 'horizontal', uneven = false, tokens, style, children, ...props }: GroupProps) {
   const { outerShape, innerShape, gap } = useGroupTokens(tokens)
+  const share = useGroupShare()
   const items = groupItems(children)
   const count = items.length
   const places = useMemo(
@@ -23,7 +25,7 @@ export function Group({ orientation = 'horizontal', uneven = false, tokens, styl
   )
 
   return (
-    <View {...props} style={[styles[orientation], { gap }, style]}>
+    <View {...props} style={[styles[orientation], { gap }, share, style]}>
       {items.map(({ key, node }, index) => (
         <CornersContext key={key} value={places[index]!}>
           {node}
