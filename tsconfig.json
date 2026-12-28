@@ -2,11 +2,11 @@
   "compilerOptions": {
     "rootDir": ".",
     "paths": {
-      "@muir/ui": ["./src/index.ts"]
+      "@uilim/native-ui": ["./src/index.ts"]
     },
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
-    "customConditions": ["muir-ui-source", "react-native-strict-api"],
+    "customConditions": ["uilim-native-ui-source", "react-native-strict-api"],
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx",

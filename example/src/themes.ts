@@ -1,4 +1,4 @@
-import type { DeepPartial, Theme } from '@muir/ui'
+import type { DeepPartial, Theme } from '@uilim/native-ui'
 
 /** The built-in theme is dark, so the light one replaces the colours this screen reads most. */
 export const light: DeepPartial<Theme> = {

@@ -1,4 +1,4 @@
-# @muir/ui
+# @uilim/native-ui
 
 Material 3 components for React Native, themed entirely by your app and animated with Reanimated.
 
@@ -9,7 +9,7 @@ Works with React Native 0.88 and up on the New Architecture, with or without Exp
 ## Install
 
 ```sh
-npx expo install @muir/ui react-native-reanimated react-native-worklets react-native-gesture-handler react-native-safe-area-context react-native-svg react-native-keyboard-controller
+npx expo install @uilim/native-ui react-native-reanimated react-native-worklets react-native-gesture-handler react-native-safe-area-context react-native-svg react-native-keyboard-controller react-native-teleport
 ```
 
 Without Expo, install the same packages with your package manager.
@@ -17,7 +17,7 @@ Without Expo, install the same packages with your package manager.
 ## Theme
 
 ```tsx
-import { createStyles, ThemeProvider, typeStyle, useTheme } from '@muir/ui'
+import { createStyles, ThemeProvider, typeStyle, useTheme } from '@uilim/native-ui'
 
 const themes = {
   light: { palette: { primary: '#6750a4' } },
@@ -48,7 +48,7 @@ const useStyles = createStyles(theme => ({
 - Pass `storage` to keep the person's choice of scheme, motion and effects. It must be synchronous, like MMKV.
 - To use your own fonts, load them, then name one for each weight in `typeface.fonts`.
 
-Related: `@muir/form` binds these components to a schema, and `@muir/navigation` provides matching screen transitions. Neither is needed to use this one.
+Related: `@uilim/form` binds these components to a schema, and `@uilim/navigation` provides matching screen transitions. Neither is needed to use this one.
 
 ## License
 

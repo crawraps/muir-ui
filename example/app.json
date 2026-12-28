@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Muir UI",
-    "slug": "muir-ui-example",
+    "name": "Uilim UI",
+    "slug": "uilim-native-ui-example",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "ios": { "supportsTablet": true, "bundleIdentifier": "com.crawraps.muir.ui.example" },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.crawraps.uilim.nativeui.example" },
     "android": {
-      "package": "com.crawraps.muir.ui.example",
+      "package": "com.crawraps.uilim.nativeui.example",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

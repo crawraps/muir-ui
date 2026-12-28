@@ -1,4 +1,4 @@
-import { createStyles, defaultTheme, type FontFamily, ThemeProvider, type TypeScale, type TypeScaleSize, typeStyle, useTheme } from '@muir/ui'
+import { createStyles, defaultTheme, type FontFamily, ThemeProvider, type TypeScale, type TypeScaleSize, typeStyle, useTheme } from '@uilim/native-ui'
 import { StatusBar } from 'expo-status-bar'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
