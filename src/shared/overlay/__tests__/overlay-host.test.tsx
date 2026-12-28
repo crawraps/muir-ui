@@ -1,22 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, cleanup, configure, fireEvent, render, renderHook, resetToDefaults, screen } from '@testing-library/react-native'
-import { createContext, type ReactNode, StrictMode, useContext } from 'react'
+import { createContext, Fragment, type ReactNode, StrictMode, useContext, useEffect } from 'react'
 import { BackHandler, Pressable, Text, View } from 'react-native'
 import { modalStack } from '../../../index'
 import { ModalEntry } from '../../modal-stack'
 import { type ModalProps, ModalScope, OverlayHost, type OverlayHostProps, OverlayPortal, useCloseModal, useModalState, useOverlay } from '..'
 
-type TestModalProps = Pick<ModalProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'onBack' | 'allowDismissing' | 'children'> & { name: string }
+type TestModalProps = Pick<ModalProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'onOpenChangeComplete' | 'onBack' | 'allowDismissing' | 'children'> & { name: string }
 
 /** The smallest modal: what a sheet and a dialog have in common. */
 function Modal({ name, allowDismissing = true, onBack, children, ...props }: TestModalProps) {
   const { open, mounted, setOpen, finishClosing } = useModalState(props)
   if (!mounted) return null
   return (
-    <OverlayPortal layer='modal'>
+    <OverlayPortal layer='modal' open={open}>
       <ModalScope close={reason => setOpen(false, reason)}>
         <ModalEntry back={onBack} close={() => setOpen(false, 'back')} dismissible={allowDismissing} open={open} />
         <View testID={name}>
+          <Pressable onPress={() => setOpen(true, 'trigger')} testID={`${name} reopen`} />
           <Pressable onPress={finishClosing} testID={`${name} ended`} />
           {children}
         </View>
@@ -61,6 +62,23 @@ function hidden(testID: string) {
   return accessibilityElementsHidden
 }
 
+const slots = () => screen.container.queryAll(node => node.type === 'PortalHost').map(node => node.props.name as string)
+
+/** Where a modal is drawn among the slots: a higher one is above. */
+function depth(testID: string) {
+  let view = screen.getByTestId(testID).parent
+  while (view && view.type !== 'Portal') view = view.parent
+  const index = slots().indexOf(view?.props.hostName)
+  expect(index).toBeGreaterThanOrEqual(0)
+  return index
+}
+
+/** Shows how often it was mounted. */
+function Mounts({ onMount }: { onMount(): void }) {
+  useEffect(() => onMount(), [onMount])
+  return null
+}
+
 beforeEach(() => {
   // The mock of teleport draws a portal in place, inside the hidden app
   configure({ defaultIncludeHiddenElements: true })
@@ -94,12 +112,13 @@ describe('OverlayHost', () => {
         {host(null)}
       </>,
     )
-    const names = screen.container.queryAll(node => node.type === 'PortalHost').map(node => node.props.name)
+    const names = slots()
+    const half = names.length / 2
 
-    expect(names).toHaveLength(4)
-    expect(new Set(names).size).toBe(4)
-    expect(names[0]).toMatch(/modal$/)
-    expect(names[1]).toMatch(/toast$/)
+    expect(new Set(names).size).toBe(names.length)
+    for (const own of [names.slice(0, half), names.slice(half)]) {
+      expect(own.filter(name => name.endsWith('toast'))).toEqual([own.at(-1)])
+    }
   })
 })
 
@@ -238,12 +257,13 @@ describe('OverlayPortal', () => {
     expect(hidden('sheet')).toBe(false)
 
     await pressBack()
+    expect([hidden('app'), hidden('sheet')]).toEqual([false, true])
     await fireEvent.press(screen.getByTestId('sheet ended'))
     expect(screen.queryByTestId('sheet')).toBeNull()
     expect(hidden('app')).toBe(false)
   })
 
-  it('a modal under another is hidden too, until that one is gone', async () => {
+  it('a modal under another is hidden too, until that one starts closing', async () => {
     await render(
       <StrictMode>
         {host(
@@ -256,6 +276,7 @@ describe('OverlayPortal', () => {
     expect([hidden('app'), hidden('outer'), hidden('inner')]).toEqual([true, true, false])
 
     await pressBack()
+    expect([hidden('app'), hidden('outer'), hidden('inner')]).toEqual([true, false, true])
     await fireEvent.press(screen.getByTestId('inner ended'))
     expect([hidden('app'), hidden('outer')]).toEqual([true, false])
   })
@@ -271,6 +292,177 @@ describe('OverlayPortal', () => {
     expect(hidden('app')).toBe(false)
   })
 
+  it.each([
+    ['plain', Fragment],
+    ['Strict Mode', StrictMode],
+  ])('draws modals opened together in the order of the stack: %s', async (_, Wrapper) => {
+    const names = ['first', 'inner', 'innermost', 'second', 'third', 'fourth']
+    await render(
+      <Wrapper>
+        {host(
+          <>
+            <Modal defaultOpen name='first' />
+            <Modal defaultOpen name='second'>
+              <Modal defaultOpen name='inner'>
+                <Modal defaultOpen name='innermost' />
+              </Modal>
+            </Modal>
+            <Modal defaultOpen name='third' />
+            <Modal defaultOpen name='fourth' />
+          </>,
+        )}
+      </Wrapper>,
+    )
+    expect(new Set(names.map(depth)).size).toBe(names.length)
+    expect(depth('first')).toBeLessThan(depth('second'))
+    expect(depth('second')).toBeLessThan(depth('third'))
+    expect(depth('third')).toBeLessThan(depth('fourth'))
+    expect(depth('second')).toBeLessThan(depth('inner'))
+    expect(depth('inner')).toBeLessThan(depth('innermost'))
+    expect(slots().at(-1)).toMatch(/toast$/)
+
+    // Back goes from the top down
+    const byDepth = [...names].sort((a, b) => depth(b) - depth(a))
+    for (const name of byDepth) {
+      expect(hidden(name)).toBe(false)
+      await pressBack()
+      expect(hidden(name)).toBe(true)
+    }
+  })
+
+  it('keeps the order when a modal is swapped for another with one open inside', async () => {
+    const inner = <Modal defaultOpen name='inner' />
+    const { rerender } = await render(
+      host(
+        <Modal defaultOpen key='sheet' name='sheet'>
+          {inner}
+        </Modal>,
+      ),
+    )
+    await rerender(
+      host(
+        <Modal defaultOpen key='dialog' name='dialog'>
+          {inner}
+        </Modal>,
+      ),
+    )
+    expect(screen.queryByTestId('sheet')).toBeNull()
+    expect(depth('dialog')).toBeLessThan(depth('inner'))
+    expect([hidden('dialog'), hidden('inner')]).toEqual([true, false])
+  })
+
+  it('has slots ready before a modal opens, and uses them again', async () => {
+    const { rerender } = await render(host(null))
+    const ready = slots()
+    for (let round = 0; round < 3; round += 1) {
+      await rerender(host(<Modal defaultOpen name='sheet' />))
+      expect(ready.slice(0, -1)).toContain(slots()[depth('sheet')])
+      await rerender(host(null))
+    }
+    expect(slots().length).toBeLessThanOrEqual(ready.length + 1)
+  })
+
+  it('another modal opening and going leaves one alone', async () => {
+    const onMount = jest.fn()
+    const first = (
+      <Modal defaultOpen key='first' name='first'>
+        <Mounts onMount={onMount} />
+      </Modal>
+    )
+    const { rerender } = await render(host([first]))
+    const before = depth('first')
+    await rerender(host([first, <Modal defaultOpen key='second' name='second' />]))
+    expect(depth('first')).toBe(before)
+    await rerender(host([first]))
+
+    expect(depth('first')).toBe(before)
+    expect(onMount).toHaveBeenCalledTimes(1)
+  })
+
+  it('another close label leaves the open modals where they are', async () => {
+    const modals = (first: boolean, closeLabel: string) =>
+      host(
+        <>
+          <Modal name='first' open={first} />
+          <Modal name='second' open />
+        </>,
+        { closeLabel },
+      )
+    const { rerender } = await render(modals(false, 'Close'))
+    await rerender(modals(true, 'Close'))
+    const before = [depth('second'), depth('first')]
+    await rerender(modals(true, 'Done'))
+
+    expect(before[0]).toBeLessThan(before[1]!)
+    expect([depth('second'), depth('first')]).toEqual(before)
+  })
+
+  it('is invisible until it is in its slot', async () => {
+    await render(host(<Modal defaultOpen name='sheet' />))
+    const [portal] = screen.container.queryAll(node => node.type === 'Portal')
+
+    expect(portal).toHaveStyle({ opacity: 0 })
+  })
+
+  it('a modal reopened while closing goes above the others, without remounting', async () => {
+    const onMount = jest.fn()
+    await render(
+      host(
+        <>
+          <Modal defaultOpen name='first'>
+            <Mounts onMount={onMount} />
+          </Modal>
+          <Modal defaultOpen name='second' />
+        </>,
+      ),
+    )
+    await pressBack()
+    await pressBack()
+    await fireEvent.press(screen.getByTestId('second reopen'))
+    expect(depth('first')).toBeLessThan(depth('second'))
+    await fireEvent.press(screen.getByTestId('first reopen'))
+
+    expect(depth('second')).toBeLessThan(depth('first'))
+    expect([hidden('app'), hidden('second'), hidden('first')]).toEqual([true, true, false])
+    expect(onMount).toHaveBeenCalledTimes(1)
+  })
+
+  it('a modal and the one inside it, reopened together, keep their order', async () => {
+    const modals = (open: boolean) =>
+      host(
+        <Modal name='outer' open={open}>
+          <Modal name='inner' open={open} />
+        </Modal>,
+      )
+    const { rerender } = await render(modals(true))
+    await rerender(modals(false))
+    await rerender(modals(true))
+
+    expect(depth('outer')).toBeLessThan(depth('inner'))
+    expect([hidden('outer'), hidden('inner')]).toEqual([true, false])
+  })
+
+  it('a modal reopened with none above it stays in its slot', async () => {
+    await render(host(<Modal defaultOpen name='sheet' />))
+    const before = depth('sheet')
+    await pressBack()
+    await fireEvent.press(screen.getByTestId('sheet reopen'))
+
+    expect(depth('sheet')).toBe(before)
+    expect([hidden('app'), hidden('sheet')]).toEqual([true, false])
+  })
+
+  it('a modal that unmounts while closing leaves nothing behind', async () => {
+    const onOpenChangeComplete = jest.fn()
+    const { rerender } = await render(host(<Modal defaultOpen name='sheet' onOpenChangeComplete={onOpenChangeComplete} />))
+    await pressBack()
+    await rerender(host(null))
+
+    expect(hidden('app')).toBe(false)
+    expect(modalStack.size).toBe(0)
+    expect(onOpenChangeComplete).not.toHaveBeenCalled()
+  })
+
   it('shows the app again when an open modal unmounts', async () => {
     const { rerender } = await render(host(<Modal defaultOpen name='sheet' />))
     await rerender(host(null))
@@ -283,7 +475,7 @@ describe('OverlayPortal', () => {
     await render(
       host(
         <Name value='Ada'>
-          <OverlayPortal layer='modal'>
+          <OverlayPortal layer='modal' open>
             <Greeting />
           </OverlayPortal>
         </Name>,
@@ -295,7 +487,11 @@ describe('OverlayPortal', () => {
 
   it('without an OverlayHost says what to do', async () => {
     await expect(async () => {
-      await render(<OverlayPortal layer='modal'>{null}</OverlayPortal>)
+      await render(
+        <OverlayPortal layer='modal' open>
+          {null}
+        </OverlayPortal>,
+      )
     }).rejects.toThrow('OverlayHost')
   })
 })

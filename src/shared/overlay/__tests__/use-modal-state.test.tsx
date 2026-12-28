@@ -89,6 +89,38 @@ describe('useModalState', () => {
     expect(result.current.finishClosing).toBe(finishClosing)
   })
 
+  it('ignores the end of an animation after it unmounts while closing', async () => {
+    const onOpenChangeComplete = jest.fn()
+    const { result, unmount } = await renderState({ defaultOpen: true, onOpenChangeComplete })
+    await act(() => result.current.setOpen(false, 'close'))
+    await unmount()
+    await act(() => result.current.finishClosing())
+
+    expect(onOpenChangeComplete).not.toHaveBeenCalled()
+  })
+
+  it('a parent that starts controlling it decides', async () => {
+    const onOpenChange = jest.fn()
+    const { result, rerender } = await renderState({ defaultOpen: true, onOpenChange })
+    await rerender({ open: false, onOpenChange })
+    expect(result.current).toMatchObject({ open: false, mounted: true })
+
+    await act(() => result.current.setOpen(true, 'trigger'))
+    expect(result.current.open).toBe(false)
+    expect(onOpenChange.mock.calls).toEqual([[true, 'trigger']])
+  })
+
+  it.each([true, false])('stays as it was when its parent stops controlling it: open %s', async open => {
+    const onOpenChange = jest.fn()
+    const { result, rerender } = await renderState({ defaultOpen: !open, open, onOpenChange })
+    await rerender({ defaultOpen: !open, onOpenChange })
+    expect(result.current.open).toBe(open)
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    await act(() => result.current.setOpen(!open, 'trigger'))
+    expect(result.current.open).toBe(!open)
+  })
+
   describe('controlled', () => {
     it('a controlled modal that is not closed stays open, says so, and can be asked again', async () => {
       const onOpenChange = jest.fn()

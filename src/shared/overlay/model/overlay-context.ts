@@ -1,20 +1,22 @@
 import { createContext, useContext } from 'react'
-
-export type OverlayLayer = 'modal' | 'toast'
+import { emptySlots, type ModalSlots } from '../lib/modal-slots'
 
 interface OverlayContextValue {
   /** The default name of close buttons. */
   closeLabel: string
-  /** The name of each layer's slot. */
-  slots: Record<OverlayLayer, string>
-  /** Hides the app, and the modals with a lower `order`, from screen readers. Returns the function that shows them again. */
-  cover(order: number): () => void
+  /** The name of the slot for toasts. */
+  toastSlot: string
+  /** The name of a slot for modals, by its place from the bottom. */
+  modalSlot(index: number): string
+  /** Gives a modal that opens the slot above all others, or notes that it started closing. */
+  placeModal(modal: string, open: boolean): void
+  releaseModal(modal: string): void
 }
 
 export const OverlayContext = createContext<OverlayContextValue | null>(null)
 
-/** The `order` of the newest modal drawn, or `null` without one. Apart from the rest, as it changes with every modal. */
-export const TopModalContext = createContext<number | null>(null)
+/** Apart from the rest, as it changes with every modal. */
+export const ModalSlotsContext = createContext<ModalSlots>(emptySlots)
 
 /** The nearest `OverlayHost`. */
 export function useOverlay(): OverlayContextValue {

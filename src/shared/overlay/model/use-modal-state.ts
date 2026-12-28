@@ -22,6 +22,8 @@ interface ModalState {
 export function useModalState({ defaultOpen = false, ...props }: ModalStateOptions): ModalState {
   const [own, setOwn] = useState(defaultOpen)
   const open = props.open ?? own
+  // So it stays as it is when the parent stops controlling it
+  if (own !== open) setOwn(open)
   const [mounted, setMounted] = useState(open)
   if (open && !mounted) setMounted(true)
 
