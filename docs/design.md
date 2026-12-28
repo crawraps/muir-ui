@@ -6,7 +6,7 @@ It starts as a rebuild of little-fire's web library (`packages/frontend/ui`), ke
 
 ## Scope
 
-In: the theme, 23 components, overlays, and the preferences that affect how they look and move.
+In: the theme, 24 components, overlays, and the preferences that affect how they look and move.
 
 Out: navigation, forms, icons beyond the few the components draw, storage, text in any language, and anything about a specific app.
 
@@ -68,6 +68,7 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 
 - Order, later wins: component defaults, `variant` defaults, `theme.components.button`, the `tokens` prop.
 - `theme.components` restyles a component everywhere. It takes an object, or a function of the theme.
+- A token derived from another, such as the button's `stateLayerColor` from `labelColor`, follows its final value unless it is set itself.
 - `style` reaches the root view and is for layout: margin, width, position.
 - A component documents only its own tokens. A nested one is reached through a prop that hands it over, like the button's `spinner`.
 - Every component passes `testID` and `ref` to its root.
@@ -80,8 +81,9 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 | Input | `TextField`, `SegmentedInput`, `FileInput`, `Checkbox`, `RadioButton`, `Switch`, `Slider`, `Select`, `SentenceSelect`, `Dropdown` |
 | Overlays | `BottomSheet`, `BottomSheetHost`, `Dialog`, `ConfirmDialog`, `DynamicModal`, `Toaster` with `createToastManager` |
 | Layout | `Pane`, `List`, `Snapper`, `StatusPanel` |
-| Feedback | `Progress`, `Loader`, `Frost` |
+| Feedback | `Progress`, `Spinner`, `Flame`, `Frost` |
 
+- Strings in a `Button` get the label's text style; other nodes render as they are. `useLabelColor()` gives an icon the label's colour.
 - Inputs are controlled and know nothing of forms: `value`, `onValueChange`, `onBlur`, `error`, `disabled`.
 - `FileInput` takes `pick: () => Promise<FileValue | null>`, so the library needs no picker. `FileValue` is `{ uri: string; name: string; size: number | null; mimeType: string | null }`.
 - `Select` and `Dropdown` open a sheet on compact windows and an anchored menu from `medium`.
@@ -108,6 +110,7 @@ type ModalStack = {
 - **A new API, not the web one with a different renderer.** Handlers are `onPress` and `onValueChange`; there are no class names or DOM attributes.
 - **Android's ripple on both platforms**, drawn by us, so pressing looks the same everywhere.
 - **Our own sheet and not `@gorhom/bottom-sheet`**: ours pushes content up instead of covering it, and joins the back preview.
+- **The ripple only watches touches.** Its gesture never activates, so the press stays with React Native's `Pressable` and a scroll can start on a button. It needs a `GestureHandlerRootView` above it.
 - Hover is supported for iPad pointers and Android mice, but nothing depends on it.
 
 ## Risks

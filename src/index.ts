@@ -1,4 +1,6 @@
+export { Button, type ButtonProps, type ButtonTokens, type ButtonVariant, useLabelColor } from './components/button'
 export { Group, type GroupProps, type GroupTokens } from './components/group'
+export { Flame, type FlameProps, type FlameTokens, Spinner, type SpinnerProps, type SpinnerTokens } from './components/loader'
 export { Pane, type PaneProps, type PaneTokens } from './components/pane'
 export { type Corners, useCorners, useGroupShare } from './shared/corners'
 export * from './theming'

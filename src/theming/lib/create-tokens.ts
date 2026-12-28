@@ -16,10 +16,12 @@ function withoutUndefined<T extends object>(tokens: T | undefined): Partial<T> {
 /**
  * A hook with a component's tokens: its defaults, then the theme's `components`, then the `tokens` prop.
  * The result stays the same object until the theme, an override or an argument changes.
+ * `derive` gives the tokens that follow the final value of the ones in `defaults`, unless they are set themselves.
  */
-export function createTokens<K extends keyof ComponentTokens, Args extends unknown[] = []>(
+export function createTokens<K extends keyof ComponentTokens, Args extends unknown[] = [], Derived extends Partial<ComponentTokens[K]> = Record<never, never>>(
   name: K,
-  defaults: (theme: Theme, ...args: Args) => ComponentTokens[K],
+  defaults: (theme: Theme, ...args: Args) => Omit<ComponentTokens[K], keyof Derived>,
+  derive?: (tokens: ComponentTokens[K]) => Derived,
 ): (overrides: Partial<ComponentTokens[K]> | undefined, ...args: Args) => ComponentTokens[K] {
   type Tokens = ComponentTokens[K]
 
@@ -35,7 +37,7 @@ export function createTokens<K extends keyof ComponentTokens, Args extends unkno
         ...withoutUndefined(typeof component === 'function' ? component(theme) : component),
         ...withoutUndefined(overrides),
       } as Tokens
-      last.current = { theme, overrides, args, tokens }
+      last.current = { theme, overrides, args, tokens: { ...derive?.(tokens), ...tokens } }
     }
     return last.current.tokens
   }

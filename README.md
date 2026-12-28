@@ -14,6 +14,8 @@ npx expo install @uilim/native-ui react-native-reanimated react-native-worklets 
 
 Without Expo, install the same packages with your package manager.
 
+Put Gesture Handler's `GestureHandlerRootView` at the root of the app. Components that respond to a press need it.
+
 ## Theme
 
 ```tsx

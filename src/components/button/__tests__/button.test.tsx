@@ -1,0 +1,180 @@
+import { describe, expect, it, jest } from '@jest/globals'
+import { fireEvent, render, screen } from '@testing-library/react-native'
+import { createRef, type ReactNode } from 'react'
+import { Text, View, type ViewInstance } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { Button, type ButtonTokens, type ButtonVariant, defaultTheme, Group, ThemeProvider, useCorners, useLabelColor } from '../../../index'
+
+const { palette } = defaultTheme
+
+function wrapper({ children }: { children: ReactNode }) {
+  return (
+    <GestureHandlerRootView>
+      <ThemeProvider>{children}</ThemeProvider>
+    </GestureHandlerRootView>
+  )
+}
+
+function withButton(button: Partial<ButtonTokens>) {
+  const theme = { components: { button } }
+  return ({ children }: { children: ReactNode }) => (
+    <GestureHandlerRootView>
+      <ThemeProvider themes={{ light: theme, dark: theme }}>{children}</ThemeProvider>
+    </GestureHandlerRootView>
+  )
+}
+
+function Icon() {
+  return <View style={[{ backgroundColor: useLabelColor() }, useCorners(99)]} testID='icon' />
+}
+
+describe('Button', () => {
+  it('presses', async () => {
+    const onPress = jest.fn()
+    await render(<Button onPress={onPress}>Save</Button>, { wrapper })
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores presses while pending', async () => {
+    const onPress = jest.fn()
+    await render(
+      <Button onPress={onPress} pending>
+        Save
+      </Button>,
+      { wrapper },
+    )
+    const button = screen.getByRole('button', { name: 'Save' })
+    await fireEvent.press(button)
+
+    expect(onPress).not.toHaveBeenCalled()
+    expect(button.props.accessibilityState).toMatchObject({ busy: true, disabled: true })
+  })
+
+  it('ignores presses while disabled', async () => {
+    const onPress = jest.fn()
+    await render(
+      <Button disabled onPress={onPress}>
+        Save
+      </Button>,
+      { wrapper },
+    )
+    const button = screen.getByRole('button')
+    await fireEvent.press(button)
+
+    expect(onPress).not.toHaveBeenCalled()
+    expect(button).toHaveStyle({ opacity: 0.36 })
+  })
+
+  it('pending keeps full opacity', async () => {
+    const { rerender } = await render(<Button pending>Save</Button>, { wrapper })
+    expect(screen.getByRole('button')).toHaveStyle({ opacity: 1 })
+
+    await rerender(
+      <Button disabled pending>
+        Save
+      </Button>,
+    )
+    expect(screen.getByRole('button')).toHaveStyle({ opacity: 1 })
+  })
+
+  it('takes its corners and share from a group and hides them from its content', async () => {
+    await render(
+      <Group>
+        <Button testID='first'>
+          <Icon />
+        </Button>
+        <Button>Second</Button>
+      </Group>,
+      { wrapper },
+    )
+
+    expect(screen.getByTestId('first')).toHaveStyle({ flex: 1, borderTopStartRadius: 12, borderTopEndRadius: 4 })
+    expect(screen.getByTestId('icon')).toHaveStyle({ borderTopStartRadius: 99, borderTopEndRadius: 99 })
+  })
+
+  it('takes tokens from the theme, and its own over them', async () => {
+    await render(
+      <>
+        <Button testID='theme'>Save</Button>
+        <Button testID='own' tokens={{ shape: 5 }}>
+          Save
+        </Button>
+      </>,
+      { wrapper: withButton({ shape: 2 }) },
+    )
+
+    expect(screen.getByTestId('theme')).toHaveStyle({ borderTopStartRadius: 2 })
+    expect(screen.getByTestId('own')).toHaveStyle({ borderTopStartRadius: 5 })
+  })
+
+  it.each<[ButtonVariant | undefined, string, string, string]>([
+    [undefined, 'transparent', palette['on-surface'], palette.outline],
+    ['outlined', 'transparent', palette['on-surface'], palette.outline],
+    ['filled', palette.primary, palette['on-primary'], 'transparent'],
+    ['tonal', palette['secondary-container'], palette['on-secondary-container'], 'transparent'],
+    ['text', 'transparent', palette['on-surface'], 'transparent'],
+  ])('variant %s has its colours', async (variant, backgroundColor, color, borderColor) => {
+    await render(<Button variant={variant}>Save</Button>, { wrapper })
+
+    expect(screen.getByRole('button')).toHaveStyle({ backgroundColor, borderColor, borderWidth: 1, minHeight: 44 })
+    expect(screen.getByText('Save')).toHaveStyle({ color })
+  })
+
+  it('joins strings and numbers into one text, and renders other nodes as they are', async () => {
+    const count = 3
+    await render(
+      <Button>
+        <Icon />
+        Save {count} files
+        <Text>now</Text>
+      </Button>,
+      { wrapper },
+    )
+
+    expect(screen.getByText('Save 3 files')).toHaveStyle({ color: palette['on-surface'], fontSize: 13 })
+    expect(screen.getByText('now')).not.toHaveStyle({ fontSize: 13 })
+  })
+
+  it('gives its label colour to its content', async () => {
+    await render(
+      <Button tokens={{ labelColor: '#123456' }}>
+        <Icon />
+      </Button>,
+      { wrapper },
+    )
+    expect(screen.getByTestId('icon')).toHaveStyle({ backgroundColor: '#123456' })
+  })
+
+  it('outside a button the label colour is the one text has on a surface', async () => {
+    await render(<Icon />, { wrapper })
+
+    expect(screen.getByTestId('icon')).toHaveStyle({ backgroundColor: palette['on-surface'] })
+  })
+
+  it('shows its own spinner in place of the default one', async () => {
+    await render(
+      <Button pending spinner={<View testID='own' />}>
+        Save
+      </Button>,
+      { wrapper },
+    )
+
+    expect(screen.getByTestId('own', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.queryByRole('progressbar', { includeHiddenElements: true })).toBeNull()
+  })
+
+  it('passes style, testID and ref to its root', async () => {
+    const ref = createRef<ViewInstance>()
+    await render(
+      <Button ref={ref} style={{ margin: 5 }} testID='button'>
+        Save
+      </Button>,
+      { wrapper },
+    )
+
+    expect(screen.getByTestId('button')).toHaveStyle({ margin: 5, minHeight: 44 })
+    expect(ref.current).toBeTruthy()
+  })
+})

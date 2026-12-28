@@ -13,8 +13,8 @@ interface Probe {
 type UseProbe = (overrides?: Partial<Probe>, ...args: unknown[]) => Probe
 
 /** `ComponentTokens` has no entry for tests, so the name and types are cast. */
-function createProbe(defaults: (theme: Theme, ...args: never[]) => Probe) {
-  return createTokens('probe' as never, defaults as never) as unknown as UseProbe
+function createProbe(defaults: (theme: Theme, ...args: never[]) => Partial<Probe>, derive?: (tokens: Probe) => Partial<Probe>) {
+  return createTokens('probe' as never, defaults as never, derive as never) as unknown as UseProbe
 }
 
 function withComponents(components: object) {
@@ -49,6 +49,24 @@ describe('createTokens', () => {
 
     await rerender({ size: 8 })
     expect(result.current.size).toBe(8)
+  })
+
+  it('a derived token follows the final value of another, unless it is set itself', async () => {
+    const useProbe = createProbe(
+      () => ({ size: 1 }),
+      ({ size }) => ({ color: `size ${size}` }),
+    )
+    const { result, rerender } = await renderHook((overrides: Partial<Probe>) => useProbe(overrides), {
+      wrapper: withComponents({ probe: { size: 2 } }),
+      initialProps: {},
+    })
+    expect(result.current).toEqual({ color: 'size 2', size: 2 })
+
+    await rerender({ size: 3 })
+    expect(result.current).toEqual({ color: 'size 3', size: 3 })
+
+    await rerender({ size: 3, color: 'b' })
+    expect(result.current).toEqual({ color: 'b', size: 3 })
   })
 
   it('returns the same object until a value changes', async () => {

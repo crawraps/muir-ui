@@ -2,6 +2,7 @@ import { type ColorScheme, createStyles, type MotionStrength, ThemeProvider, typ
 import { StatusBar } from 'expo-status-bar'
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { light } from './themes'
 
@@ -22,11 +23,13 @@ const storage = {
 /** What every story is shown in: the theme, and a bar that switches the scheme and motion strength. */
 export function ShowcaseFrame({ children }: { children: ReactNode }) {
   return (
-    <SafeAreaProvider>
-      <ThemeProvider storage={storage} themes={themes}>
-        <Frame>{children}</Frame>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView>
+      <SafeAreaProvider>
+        <ThemeProvider storage={storage} themes={themes}>
+          <Frame>{children}</Frame>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   )
 }
 
