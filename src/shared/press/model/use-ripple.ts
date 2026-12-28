@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import type { LayoutChangeEvent } from 'react-native'
-import { type GestureTouchEvent, useManualGesture } from 'react-native-gesture-handler'
+import type { LayoutChangeEvent, PressableProps } from 'react-native'
+import { type GestureTouchEvent, type ManualGestureConfig, useManualGesture } from 'react-native-gesture-handler'
 import { Easing, ReduceMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
 import { scheduleOnUI } from 'react-native-worklets'
 import { useTheme } from '../../../theming'
@@ -15,7 +15,7 @@ const INSTANT = { duration: 0, reduceMotion: ReduceMotion.Never }
 type Phase = 'hidden' | 'waiting' | 'appearing' | 'shown'
 
 /** A wave that spreads from a touch and fades once it ends. Its gesture only watches: it never activates, so presses and scrolls go on as without it. */
-export function useRipple(disabled: boolean) {
+export function useRipple(disabled: boolean, hitSlop?: PressableProps['hitSlop']) {
   const { duration } = useTheme().theme.motion.standard.fast.effects
   const spread = useSpatial('standard', 'default', 'feedback')
   const appear = useEffects('standard', 'fast', 'feedback')
@@ -29,7 +29,7 @@ export function useRipple(disabled: boolean) {
   const scale = useSharedValue(1)
   const opacity = useSharedValue(0)
 
-  const { config, cancel } = useMemo(() => {
+  const { touches, cancel } = useMemo(() => {
     // Without motion the wave shows at once, for as long as it would take to appear
     const appearing = appear ?? { duration, easing: Easing.steps(1), reduceMotion: ReduceMotion.Never }
 
@@ -98,8 +98,10 @@ export function useRipple(disabled: boolean) {
       release(true)
     }
 
-    return { config: { onTouchesDown: press, onTouchesUp: lift, onTouchesCancel: drop }, cancel: () => scheduleOnUI(drop) }
+    return { touches: { onTouchesDown: press, onTouchesUp: lift, onTouchesCancel: drop }, cancel: () => scheduleOnUI(drop) }
   }, [disabled, duration, spread, appear, fade, phase, touch, layer, timer, wave, scale, opacity])
+  // `null` clears an earlier value, while `undefined` would keep it
+  const config = useMemo(() => ({ ...touches, hitSlop: (hitSlop ?? null) as ManualGestureConfig['hitSlop'] }), [touches, hitSlop])
 
   return {
     gesture: useManualGesture(config),

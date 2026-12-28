@@ -52,6 +52,54 @@ describe('Button', () => {
     expect(button.props.accessibilityState).toMatchObject({ busy: true, disabled: true })
   })
 
+  it.each<[string, ReactNode, string]>([
+    ['an icon and text', [<Icon key='icon' />, 'Save'], 'Save'],
+    ['a number', 3, '3'],
+    ['text around a number', ['Save ', 3, ' files'], 'Save 3 files'],
+    [
+      'nested text',
+      <View key='view'>
+        <Text>
+          Sa<Text>ve</Text> {3}
+        </Text>
+        <Text>files</Text>
+      </View>,
+      'Save 3 files',
+    ],
+  ])('is named by its content while pending: %s', async (_, children, name) => {
+    await render(<Button pending>{children}</Button>, { wrapper })
+
+    expect(screen.getByRole('button').props.accessibilityLabel).toBe(name)
+  })
+
+  it('keeps its own name while pending', async () => {
+    await render(
+      <>
+        <Button accessibilityLabel='Own' pending testID='label'>
+          Save
+        </Button>
+        <Button aria-label='Own' pending testID='aria'>
+          Save
+        </Button>
+      </>,
+      { wrapper },
+    )
+
+    expect(screen.getByTestId('label').props.accessibilityLabel).toBe('Own')
+    expect(screen.getByTestId('aria').props.accessibilityLabel).toBe('Own')
+  })
+
+  it('has no name of its own while pending without text to read', async () => {
+    await render(
+      <Button pending>
+        <Icon />
+      </Button>,
+      { wrapper },
+    )
+
+    expect(screen.getByRole('button').props.accessibilityLabel).toBeUndefined()
+  })
+
   it('ignores presses while disabled', async () => {
     const onPress = jest.fn()
     await render(

@@ -4,7 +4,7 @@ import { timingTo, useEffects } from '../../motion'
 
 interface RippleProps {
   color: string
-  hovered: boolean
+  hovered: SharedValue<boolean>
   hoverOpacity: number
   pressedOpacity: number
   wave: SharedValue<{ x: number; y: number; radius: number }>
@@ -16,7 +16,7 @@ interface RippleProps {
 /** The tint of a hover and the wave of a press, behind the content of a surface that clips them. */
 export function Ripple({ color, hovered, hoverOpacity, pressedOpacity, wave, scale, opacity, onLayout }: RippleProps) {
   const effects = useEffects('standard', 'fast', 'feedback')
-  const tintStyle = useAnimatedStyle(() => ({ opacity: timingTo(hovered ? hoverOpacity : 0, effects) }))
+  const tintStyle = useAnimatedStyle(() => ({ opacity: timingTo(hovered.value ? hoverOpacity : 0, effects) }))
   const waveStyle = useAnimatedStyle(() => {
     const { x, y, radius } = wave.value
     return {

@@ -9,11 +9,23 @@ import { typeStyle, useTheme } from '../../../theming'
 import { Spinner } from '../../loader'
 import { useButtonTokens } from '../config/tokens'
 import { joinText } from '../lib/join-text'
+import { textOf } from '../lib/text-of'
 import { LabelColorContext } from '../model/label-color'
 import type { ButtonProps } from '../model/properties'
 
 /** Runs an action. While it is `pending`, a spinner slides in where the label was. */
-export function Button({ variant = 'outlined', pending = false, disabled = false, spinner, tokens, accessibilityState, style, children, ...props }: ButtonProps) {
+export function Button({
+  variant = 'outlined',
+  pending = false,
+  disabled = false,
+  spinner,
+  tokens,
+  accessibilityLabel,
+  accessibilityState,
+  style,
+  children,
+  ...props
+}: ButtonProps) {
   const { theme } = useTheme()
   const { containerColor, labelColor, outlineColor, outlineWidth, shape, paddingInline, minHeight, disabledOpacity, ...stateLayer } = useButtonTokens(tokens, variant)
   const corners = useCorners(shape)
@@ -27,13 +39,11 @@ export function Button({ variant = 'outlined', pending = false, disabled = false
   const indicatorStyle = useAnimatedStyle(() => ({ opacity: fade.value, transform: [{ translateY: `${100 * (1 - slide.value)}%` }] }))
 
   const textStyle = typeStyle(theme, 'label', 'large')
-  const content = joinText(children)
-  const [text] = content
 
   return (
     <PressSurface
-      // Android leaves the label out of the button's name while it is transparent
-      accessibilityLabel={content.length === 1 && typeof text === 'string' ? text : undefined}
+      // Android names a busy button only "busy" unless it has a label: it reads the content just for a button with nothing else to say
+      accessibilityLabel={accessibilityLabel ?? (pending ? textOf(children) || undefined : undefined)}
       accessibilityRole='button'
       {...props}
       {...stateLayer}
@@ -57,7 +67,7 @@ export function Button({ variant = 'outlined', pending = false, disabled = false
         <CornersReset>
           <LabelColorContext value={labelColor}>
             <Animated.View style={[styles.label, { gap: theme.spacing.xs }, labelStyle]}>
-              {Children.map(content, node => (typeof node === 'string' ? <Text style={[textStyle, styles.text, { color: labelColor }]}>{node}</Text> : node))}
+              {Children.map(joinText(children), node => (typeof node === 'string' ? <Text style={[textStyle, styles.text, { color: labelColor }]}>{node}</Text> : node))}
             </Animated.View>
             <Animated.View aria-hidden style={[styles.indicator, indicatorStyle]}>
               {spinner ?? (

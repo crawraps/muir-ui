@@ -35,13 +35,17 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children' |
   pending?: boolean
   /** Fades the button and ignores presses. */
   disabled?: boolean
-  /** Shown while pending, in place of the default `Spinner`. */
+  /** Shown while pending, in place of the default `Spinner`. It stays mounted behind the label, so pass it `paused` while the button is not pending. */
   spinner?: ReactNode
   /** Restyles this button only. */
   tokens?: Partial<ButtonTokens>
   /** For layout, such as margin and width. */
   style?: StyleProp<ViewStyle>
-  /** Strings and numbers get the label's text style. Other nodes render as they are. */
+  /**
+   * Strings and numbers get the label's text style. Other nodes render as they are.
+   *
+   * A pending button is named by the text in here. Text that a custom component renders by itself cannot be read, so such a button needs an `accessibilityLabel`.
+   */
   children?: ReactNode
   /** Reaches the root view. */
   ref?: Ref<ViewInstance>

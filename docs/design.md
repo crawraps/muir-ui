@@ -111,7 +111,7 @@ type ModalStack = {
 - **Android's ripple on both platforms**, drawn by us, so pressing looks the same everywhere.
 - **Our own sheet and not `@gorhom/bottom-sheet`**: ours pushes content up instead of covering it, and joins the back preview.
 - **The ripple only watches touches.** Its gesture never activates, so the press stays with React Native's `Pressable` and a scroll can start on a button. It needs a `GestureHandlerRootView` above it.
-- Hover is supported for iPad pointers and Android mice, but nothing depends on it.
+- Hover is supported for iPad pointers and Android mice, but nothing depends on it. It comes from Gesture Handler, since React Native reports `onHoverIn` only on the web. Unlike the ripple's gesture it activates, so it is told not to cancel React Native's touches.
 
 ## Risks
 
