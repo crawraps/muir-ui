@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { ComponentOverrides } from './component-tokens'
 
 /** Corner radii. `full` is larger than any control, so it always makes a pill. */
 export interface Shape {
@@ -96,6 +97,8 @@ export interface Theme {
   glass: Record<Size, GlassLevel>
   grain: Grain
   layout: Layout
+  /** Restyles components everywhere. A component's `tokens` prop wins over it. */
+  components?: ComponentOverrides
 }
 
 export interface ColorPalette {
@@ -150,7 +153,7 @@ export interface ColorPalette {
   'tertiary-fixed-dim': string
 }
 
-export type DeepPartial<T> = T extends readonly unknown[] ? T : T extends object ? { [P in keyof T]?: DeepPartial<T[P]> } : T
+export type DeepPartial<T> = T extends readonly unknown[] | ((...args: never[]) => unknown) ? T : T extends object ? { [P in keyof T]?: DeepPartial<T[P]> } : T
 
 export type ThemeMode = 'light' | 'dark'
 

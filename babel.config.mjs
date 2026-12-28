@@ -1,3 +1,4 @@
+// Bob ignores this file, so the Worklets plugin only affects tests
 export default {
   overrides: [
     {

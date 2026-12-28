@@ -47,6 +47,8 @@ function useTheme(): ThemeContextValue // theme, mode, scheme, motionStrength, e
 function createStyles<T extends NamedStyles<T>>(build: (theme: Theme) => T): () => T
 function mergeTheme(base: Theme, partial?: DeepPartial<Theme>): Theme
 function typeStyle(theme: Theme, scale: TypeScale, size: TypeScaleSize, family?: FontFamily): TextStyle
+function useWindowClass(): WindowClass // by `layout.breakpoints`
+function isCompactWindow(windowClass: WindowClass): boolean // compact or smaller
 const defaultTheme: Theme // dark, and the base of every theme
 ```
 
