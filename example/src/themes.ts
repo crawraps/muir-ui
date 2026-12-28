@@ -1,6 +1,6 @@
 import type { DeepPartial, Theme } from '@uilim/native-ui'
 
-/** The built-in theme is dark, so the light one replaces the colours this screen reads most. */
+/** The built-in theme is dark, so the light one replaces the colours the stories read most. */
 export const light: DeepPartial<Theme> = {
   palette: {
     primary: '#6750a4',

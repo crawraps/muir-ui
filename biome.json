@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/*.md", "!lib", "!node_modules", "!example/node_modules"]
+    "includes": ["**", "!**/*.md", "!lib", "!node_modules", "!example/node_modules", "!example/.rnstorybook/storybook.requires.ts"]
   },
   "formatter": {
     "enabled": true,
