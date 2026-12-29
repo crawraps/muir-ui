@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { type SharedValue, useDerivedValue } from 'react-native-reanimated'
 import { emptySlots, placeModal, releaseSlot } from '../lib/modal-slots'
 import type { ModalHost } from './overlay-context'
 
@@ -12,13 +13,31 @@ export function useModalHost(): ModalHost & { name: string } {
     return `native-ui-${hosts}`
   })
   const [slots, setSlots] = useState(emptySlots)
+  const [scrims, setScrims] = useState<readonly (SharedValue<number> | null)[]>([])
+  const uncovered = useDerivedValue(() => {
+    let left = 1
+    return scrims
+      .map(progress => progress?.value ?? 0)
+      .reverse()
+      .map(progress => {
+        const own = left
+        left *= 1 - progress
+        return own
+      })
+      .reverse()
+  })
   const places = useMemo(
     () => ({
       modalSlot: (index: number) => `${name}-modal-${index}`,
       placeModal: (modal: string, open: boolean) => setSlots(current => placeModal(current, modal, open)),
       releaseModal: (modal: string) => setSlots(current => releaseSlot(current, modal)),
+      addScrim(slot: number, progress: SharedValue<number>) {
+        setScrims(current => Array.from({ length: Math.max(current.length, slot + 1) }, (_, index) => (index === slot ? progress : (current[index] ?? null))))
+        return () => setScrims(current => current.map(other => (other === progress ? null : other)))
+      },
+      uncovered,
     }),
-    [name],
+    [name, uncovered],
   )
   return { name, slots, places }
 }

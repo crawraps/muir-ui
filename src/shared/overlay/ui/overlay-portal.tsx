@@ -47,7 +47,7 @@ function ModalPortal({ open, host, children }: ModalPortalProps) {
   if (current !== -1 && current !== last) setLast(current)
   const index = current === -1 ? last : current
   const newest = index === topSlot(slots)
-  const slot = useMemo(() => ({ index, newest }), [index, newest])
+  const slot = useMemo(() => ({ index, newest, places }), [index, newest, places])
 
   return (
     <>

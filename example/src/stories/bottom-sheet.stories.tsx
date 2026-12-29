@@ -66,6 +66,21 @@ export const Stacked: StoryObj<typeof BottomSheet> = {
   ),
 }
 
+/** Only the newest scrim shows. */
+export const StackedOverThePage: StoryObj<typeof BottomSheet> = {
+  render: args => (
+    <Page>
+      <BottomSheet {...args} trigger={<Button>Open the first</Button>}>
+        <Lines count={6} />
+        <BottomSheet {...args} label='Second sheet' trigger={<Button>Open the second</Button>}>
+          <Input />
+          <Lines count={2} />
+        </BottomSheet>
+      </BottomSheet>
+    </Page>
+  ),
+}
+
 /** Only a pull down at its top drags the sheet. The row on top scrolls sideways. */
 export const LongList: StoryObj<typeof BottomSheet> = {
   render: function Render(args) {
@@ -107,6 +122,22 @@ export const TextInputInAHost: StoryObj<typeof BottomSheet> = {
         <Lines count={2} />
       </BottomSheet>
     </HostedPage>
+  ),
+}
+
+/** The first input shows at the lower point. The others need the higher one, and the last also scrolls. */
+export const TextInputsAtALowPoint: StoryObj<typeof BottomSheet> = {
+  args: { snapPoints: [40, 100] },
+  render: args => (
+    <Page>
+      <BottomSheet {...args} trigger={<Button>Open</Button>}>
+        <Input />
+        <Lines count={8} />
+        <Input />
+        <Lines count={16} />
+        <Input />
+      </BottomSheet>
+    </Page>
   ),
 }
 

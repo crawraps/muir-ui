@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useLayoutEffect } from 'react'
 import { Pressable, StyleSheet } from 'react-native'
 import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated'
 import { useTheme } from '../../../theming'
 import { alpha } from '../../color'
+import { useModalSlot } from '../model/overlay-context'
 
 export interface ScrimProps {
   /** How far what it belongs to is open, 0–1. */
@@ -17,10 +18,14 @@ export interface ScrimProps {
   label?: string
 }
 
-/** Dims what is under a modal. */
+/** Dims what is under a modal. Of several in a host only the newest shows, so that they do not add up. */
 export function Scrim({ progress, visible, color, onPress, label }: ScrimProps): ReactNode {
   const { theme } = useTheme()
-  const faded = useAnimatedStyle(() => ({ opacity: progress.get() }))
+  const { index, places } = useModalSlot()
+  const addScrim = places?.addScrim
+  const uncovered = places?.uncovered
+  useLayoutEffect(() => addScrim?.(index, progress), [addScrim, index, progress])
+  const faded = useAnimatedStyle(() => ({ opacity: progress.get() * (uncovered?.get()[index] ?? 1) }))
 
   return (
     <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { backgroundColor: color ?? alpha(theme.palette.scrim, theme.opacity.s) }, faded]}>

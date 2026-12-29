@@ -33,18 +33,6 @@ function OuterHost({ insets, style, contentStyle, children, onLayout, ...props }
   }, [])
 
   const stack = useDerivedValue(() => stackSheets(sheets.map(sheet => sheet?.pixels.value ?? 0)))
-  const uncovered = useDerivedValue(() => {
-    let left = 1
-    return sheets
-      .map(sheet => sheet?.progress.value ?? 0)
-      .reverse()
-      .map(progress => {
-        const own = left
-        left *= 1 - progress
-        return own
-      })
-      .reverse()
-  })
   const lifted = useAnimatedStyle(() => ({
     transform: [{ translateY: 0 - stack.value.lift - Math.max(0, ...sheets.map(sheet => sheet?.raised.value ?? 0)) }],
   }))
@@ -53,8 +41,8 @@ function OuterHost({ insets, style, contentStyle, children, onLayout, ...props }
   const outerHeight = useSharedValue(0)
   const height = useDerivedValue(() => Math.max(0, outerHeight.value - top - bottom))
   const context = useMemo<SheetHost>(
-    () => ({ modals: { slots, places }, height, insets: { top, bottom, start, end }, stack, uncovered, addSheet }),
-    [slots, places, height, top, bottom, start, end, stack, uncovered, addSheet],
+    () => ({ modals: { slots, places }, height, insets: { top, bottom, start, end }, stack, addSheet }),
+    [slots, places, height, top, bottom, start, end, stack, addSheet],
   )
 
   return (

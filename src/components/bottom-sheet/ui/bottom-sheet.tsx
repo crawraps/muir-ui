@@ -1,5 +1,5 @@
-import { useCallback, useContext, useMemo } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { type ComponentRef, useCallback, useContext, useMemo, useRef } from 'react'
+import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, { type SharedValue, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -10,6 +10,7 @@ import { PaneBleedContext } from '../../pane'
 import { useBottomSheetTokens } from '../config/tokens'
 import type { BottomSheetProps } from '../model/properties'
 import { SheetHostContext } from '../model/sheet-host-context'
+import { useRevealInput } from '../model/use-reveal-input'
 import { useSheetMotion } from '../model/use-sheet-motion'
 
 /**
@@ -67,7 +68,9 @@ function Sheet({
   const { index, newest } = useModalSlot()
   const safeArea = useSafeAreaInsets()
   const handleHeight = padding * 2 + thumbHeight
-  const { handlePan, contentGesture, onScroll, surfaceStyle, scrimProgress, preview, onScreenLayout, onContentLayout } = useSheetMotion({
+  const content = useRef<ViewInstance>(null)
+  const scroller = useRef<ComponentRef<typeof Animated.ScrollView>>(null)
+  const { handlePan, contentGesture, onScroll, scrollProps, surfaceStyle, progress, onKeyboardStart, reveal, preview, onScreenLayout, onContentLayout } = useSheetMotion({
     ...state,
     open,
     slot: index,
@@ -77,10 +80,13 @@ function Sheet({
     // biome-ignore lint/correctness/useExhaustiveDependencies: compared by value
     snapPoints: useMemo(() => snapPoints, [snapPoints?.join()]),
     gap,
+    padding,
     handleHeight,
     dismissible: allowDismissing,
     onDragClose: useCallback(() => setOpen(false, 'drag'), [setOpen]),
+    scrollTo: useCallback((y: number, animated: boolean) => scroller.current?.scrollTo({ y, animated }), []),
   })
+  useRevealInput({ open, content, onStart: onKeyboardStart, reveal })
 
   const insets = host?.insets
   const corners = host ? { borderRadius: shape } : { borderTopStartRadius: shape, borderTopEndRadius: shape }
@@ -93,7 +99,7 @@ function Sheet({
         color={scrim ? undefined : 'transparent'}
         label={name}
         onPress={allowDismissing ? () => setOpen(false, 'scrim') : undefined}
-        progress={scrimProgress}
+        progress={progress}
         visible={open && newest}
       />
       <View
@@ -116,14 +122,14 @@ function Sheet({
           </GestureDetector>
           <GestureDetector gesture={contentGesture}>
             <Animated.ScrollView
-              bounces={false}
+              animatedProps={scrollProps}
               contentContainerStyle={{ paddingBottom: host ? 0 : safeArea.bottom }}
               keyboardShouldPersistTaps='handled'
               onScroll={onScroll}
-              overScrollMode='never'
+              ref={scroller}
               style={styles.content}
             >
-              <View onLayout={onContentLayout} style={{ paddingHorizontal: padding, paddingBottom: padding }}>
+              <View onLayout={onContentLayout} ref={content} style={{ paddingHorizontal: padding, paddingBottom: padding }}>
                 <CornersReset>
                   <PaneBleedContext value={0}>{children}</PaneBleedContext>
                 </CornersReset>

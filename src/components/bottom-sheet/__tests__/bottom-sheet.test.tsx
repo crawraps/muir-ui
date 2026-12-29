@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, cleanup, configure, fireEvent, type RenderOptions, render, resetToDefaults, screen } from '@testing-library/react-native'
 import { Activity, createContext, createRef, type ReactElement, type ReactNode, useContext, useState } from 'react'
-import { BackHandler, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native'
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native'
 import { GestureStateManager, type GestureTouchEvent, type PanGestureActiveEvent, type PanGestureConfig } from 'react-native-gesture-handler'
+import type { KeyboardHandler } from 'react-native-keyboard-controller'
 import { makeMutable } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { BottomSheet, BottomSheetHost, type BottomSheetProps, type MotionStrength, modalStack, OverlayHost, Pane, ThemeProvider } from '../../../index'
@@ -22,11 +23,34 @@ jest.mock('react-native-gesture-handler', () => {
   }
 })
 
-const mockKeyboard = makeMutable(0)
-jest.mock('react-native-keyboard-controller', () => ({
-  ...jest.requireActual<object>('react-native-keyboard-controller/jest'),
-  useReanimatedKeyboardAnimation: () => ({ height: mockKeyboard }),
-}))
+/** Its height as the library shares it: negative, and on iOS already the last one as the keyboard starts to move. */
+const mockKeyboard = { height: makeMutable(0), handlers: new Set<KeyboardHandler>(), resizes: 0 }
+jest.mock('react-native-keyboard-controller', () => {
+  const { useLayoutEffect } = jest.requireActual<typeof import('react')>('react')
+  const useResizeMode = () =>
+    useLayoutEffect(() => {
+      mockKeyboard.resizes += 1
+      return () => {
+        // The library does not count: any one that leaves turns it off
+        mockKeyboard.resizes = 0
+      }
+    }, [])
+  return {
+    ...jest.requireActual<object>('react-native-keyboard-controller/jest'),
+    useResizeMode,
+    useKeyboardContext: () => ({ reanimated: { height: mockKeyboard.height } }),
+    useReanimatedKeyboardAnimation() {
+      useResizeMode()
+      return { height: mockKeyboard.height }
+    },
+    useGenericKeyboardHandler(handler: KeyboardHandler) {
+      useLayoutEffect(() => {
+        mockKeyboard.handlers.add(handler)
+        return () => void mockKeyboard.handlers.delete(handler)
+      })
+    },
+  }
+})
 
 const mockHaptic = jest.fn()
 
@@ -104,17 +128,49 @@ async function show(ui: ReactElement, options?: RenderOptions) {
   }
 }
 
-async function layout(testID: string, height: number) {
-  await fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height } } })
+async function layout(testID: string, height: number, width = 400) {
+  await fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } } })
+  await draw()
+}
+
+async function keyboard(event: keyof KeyboardHandler, height: number) {
+  await act(() => {
+    if (event === 'onStart') mockKeyboard.height.value = -height
+    for (const handler of [...mockKeyboard.handlers]) handler[event]?.({ height, progress: 1, duration: 250, target: 1 } as never)
+  })
   await draw()
 }
 
 async function openKeyboard(height: number) {
-  await act(() => {
-    mockKeyboard.value = -height
-  })
-  await draw()
+  await keyboard('onStart', height)
+  await keyboard('onMove', height)
+  await keyboard('onEnd', height)
+  await wait(20)
 }
+
+/** The instance refs get for the view that holds what a sheet was given, by something in it. */
+function holderOf(testID: string) {
+  let fiber = (screen.getByTestId(testID).parent as unknown as { unstable_fiber: Fiber }).unstable_fiber
+  while (!fiber.stateNode?.measureLayout) fiber = fiber.return
+  return fiber.stateNode
+}
+interface Fiber {
+  return: Fiber
+  stateNode: { measureLayout?: unknown } | null
+}
+
+/** Focuses an input `y` below the start of a sheet's content, or one elsewhere. */
+function focus(parent: unknown, { y = 0, height = 40 } = {}) {
+  const input = {
+    parentElement: { parentElement: parent },
+    measureLayout: jest.fn((_: unknown, done: (...layout: number[]) => void) => done(0, y, 100, height)),
+  }
+  jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(input as never)
+  return input
+}
+const scrollTo = jest.mocked(ScrollView.prototype.scrollTo)
+const scroll = (event: 'scroll' | 'scrollBeginDrag' | 'scrollEndDrag', y: number) =>
+  fireEvent(screen.getByTestId('content'), event, { nativeEvent: { contentOffset: { x: 0, y } } })
 
 /** Lays the room out at 800, and the sheet with its handle at `height`. */
 async function arrange(height = 300, { room = 'sheet', content = 'content' } = {}) {
@@ -162,7 +218,10 @@ function hidden(testID: string) {
 beforeEach(() => {
   jest.useFakeTimers()
   configure({ defaultIncludeHiddenElements: true })
-  mockKeyboard.value = 0
+  mockKeyboard.height.value = 0
+  scrollTo.mockClear()
+  jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(undefined)
+  jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined)
   mockHaptic.mockClear()
   backListeners = []
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, listener) => {
@@ -176,7 +235,10 @@ afterEach(async () => {
   await cleanup()
   expect(modalStack.size).toBe(0)
   expect(backListeners).toHaveLength(0)
+  expect(mockKeyboard.handlers.size).toBe(0)
   jest.mocked(BackHandler.addEventListener).mockRestore()
+  jest.mocked(TextInput.State.currentlyFocusedInput).mockRestore()
+  jest.mocked(Keyboard.dismiss).mockRestore()
   jest.useRealTimers()
   resetToDefaults()
 })
@@ -333,13 +395,187 @@ describe('BottomSheet', () => {
     expect(moved('sheet')).toBe(600)
   })
 
-  it('follows the keyboard', async () => {
+  it('opens empty content too, once that has a size', async () => {
+    await show(<Sheet defaultOpen tokens={{ padding: 0 }} />, { wrapper: App })
+    await layout('sheet', 800)
+    await layout('content', 0, 0)
+    expect(styleOf('sheet').opacity).toBe(0)
+
+    await layout('content', 0)
+    expect(styleOf('sheet')).toMatchObject({ opacity: 1, height: 4 })
+    expect(moved('sheet')).toBe(796)
+  })
+
+  it('gives its content the overscroll of the platform at its end only', async () => {
+    await show(<Sheet defaultOpen />, { wrapper: App })
+    await arrange(1000)
+    const effect = () => {
+      let view: ReturnType<typeof screen.getByTestId> | null = screen.getByTestId('content')
+      while (view && !view.props.jestAnimatedProps) view = view.parent
+      return view?.props.jestAnimatedProps.value
+    }
+    const off = { bounces: false, overScrollMode: 'never' }
+    expect(effect()).toEqual(off)
+    await scroll('scroll', 90)
+    await draw()
+    expect(effect()).toEqual(off)
+    await scroll('scroll', 110)
+    await draw()
+    expect(effect()).toEqual({ bounces: true, overScrollMode: 'auto' })
+
+    // All of it shows now
+    await layout('content', 300)
+    expect(effect()).toEqual(off)
+  })
+})
+
+describe('the keyboard', () => {
+  it('moves the sheet with every frame, not at once', async () => {
     await show(<Sheet defaultOpen />, { wrapper: App })
     await arrange(600)
-    await openKeyboard(300)
-
+    await keyboard('onStart', 300)
+    expect(moved('sheet')).toBe(200)
+    await keyboard('onMove', 120)
+    expect(moved('sheet')).toBe(80)
+    await keyboard('onMove', 260)
+    expect(styleOf('sheet').height).toBe(540)
+    await keyboard('onEnd', 300)
     expect(styleOf('sheet').height).toBe(500)
     expect(moved('sheet')).toBe(0)
+
+    await keyboard('onInteractive', 150)
+    expect(moved('sheet')).toBe(50)
+  })
+
+  it('is above it from the start when it opens with the keyboard up', async () => {
+    mockKeyboard.height.value = -300
+    await show(<Sheet defaultOpen />, { wrapper: App })
+    await arrange()
+
+    expect(moved('sheet')).toBe(200)
+  })
+
+  it('keeps the resize mode while the app runs, whatever sheets come and go', async () => {
+    const at = (second: boolean) => (
+      <App>
+        <Sheet defaultOpen />
+        {second && <BottomSheet defaultOpen />}
+      </App>
+    )
+    const { rerender } = await show(at(true))
+    expect(mockKeyboard.resizes).toBe(1)
+    await rerender(at(false))
+    expect(mockKeyboard.resizes).toBe(1)
+  })
+
+  it('scrolls the focused input into sight once it is up', async () => {
+    await show(<Sheet defaultOpen />, { wrapper: App })
+    await arrange(1000)
+    const input = focus(holderOf('content'), { y: 700 })
+    await keyboard('onStart', 300)
+    await keyboard('onMove', 300)
+    await wait(20)
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    await keyboard('onEnd', 300)
+    await wait(20)
+    expect(input.measureLayout.mock.calls[0]![0]).toBe(holderOf('content'))
+    // 448 of the content show: the input ends at 740, and stays 16 clear
+    expect(scrollTo.mock.calls).toEqual([[{ y: 308, animated: false }]])
+  })
+
+  it('leaves the content alone when the input shows, or the keyboard goes', async () => {
+    await show(<Sheet defaultOpen />, { wrapper: App })
+    await arrange(1000)
+    focus(holderOf('content'), { y: 100 })
+    await openKeyboard(300)
+    focus(holderOf('content'), { y: 900 })
+    await openKeyboard(0)
+
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('goes up to the lowest snap point that can show the input', async () => {
+    await show(<Sheet defaultOpen snapPoints={[20, 60, 100]} />, { wrapper: App })
+    await arrange(400)
+    focus(holderOf('content'), { y: 150 })
+    await openKeyboard(300)
+    expect(moved('sheet')).toBe(200)
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(mockHaptic).not.toHaveBeenCalled()
+
+    focus(holderOf('content'), { y: 280 })
+    await openKeyboard(300)
+    expect(moved('sheet')).toBe(0)
+  })
+
+  it('does not take over from a finger that scrolls or drags', async () => {
+    await show(<Sheet defaultOpen />, { wrapper: App })
+    await arrange(1000)
+    focus(holderOf('content'), { y: 700 })
+    await scroll('scrollBeginDrag', 0)
+    await openKeyboard(300)
+    await scroll('scrollEndDrag', 0)
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    await keyboard('onStart', 300)
+    await drag('handle', 10)
+    await keyboard('onEnd', 300)
+    await wait(20)
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    await openKeyboard(300)
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves an input elsewhere alone, also in a sheet written in this one', async () => {
+    await show(
+      <Sheet defaultOpen>
+        <BottomSheet defaultOpen>
+          <View testID='inner' />
+        </BottomSheet>
+      </Sheet>,
+      { wrapper: App },
+    )
+    await arrange(1000)
+    focus(null, { y: 700 })
+    await openKeyboard(300)
+    const inner = holderOf('inner') as { parentElement?: unknown }
+    inner.parentElement = holderOf('content')
+    focus(inner, { y: 700 })
+    await openKeyboard(300)
+
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('goes as the closing starts, if the sheet has the focus', async () => {
+    const at = (open: boolean) => (
+      <App motion='full'>
+        <Sheet open={open} />
+      </App>
+    )
+    const { rerender } = await show(at(true))
+    await arrange()
+    focus(null)
+    await rerender(at(false))
+    expect(Keyboard.dismiss).not.toHaveBeenCalled()
+
+    await rerender(at(true))
+    focus(holderOf('content'))
+    expect(Keyboard.dismiss).not.toHaveBeenCalled()
+    await rerender(at(false))
+    expect(screen.getByTestId('sheet')).toBeTruthy()
+    expect(Keyboard.dismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays when the parent refuses to close the sheet', async () => {
+    await show(<Sheet open />, { wrapper: App })
+    await arrange()
+    focus(holderOf('content'))
+    await pressScrim()
+    await draw()
+
+    expect(Keyboard.dismiss).not.toHaveBeenCalled()
   })
 })
 
@@ -363,6 +599,41 @@ describe('over the page', () => {
     expect(styleOf('sheet').height).toBe(460 + 30)
     expect(screen.getByTestId('content').parent?.parent?.parent?.props.contentContainerStyle).toEqual({ paddingBottom: 30 })
     expect(moved('sheet')).toBe(40)
+  })
+})
+
+describe('scrims', () => {
+  /** Their opacities, oldest first: nothing else is animated by that alone. */
+  const dims = () =>
+    screen.container.queryAll(node => Object.keys(node.props.jestAnimatedStyle?.value ?? {}).join() === 'opacity').map(node => node.props.jestAnimatedStyle.value.opacity)
+  it.each([
+    ['over the page', 'first'],
+    ['in a host', 'host'],
+  ])('only the newest one shows %s', async (place, room) => {
+    const at = (second: boolean) => {
+      const sheets = (
+        <>
+          <BottomSheet open testID='first'>
+            <View testID='content' />
+          </BottomSheet>
+          <BottomSheet open={second} testID='second'>
+            <View testID='second content' />
+          </BottomSheet>
+        </>
+      )
+      return <App>{place === 'in a host' ? <BottomSheetHost testID='host'>{sheets}</BottomSheetHost> : sheets}</App>
+    }
+    const { rerender } = await show(at(false))
+    await arrange(300, { room })
+    expect(dims()).toEqual([1])
+
+    await rerender(at(true))
+    if (room !== 'host') await layout('second', 800)
+    await layout('second content', 100)
+    expect(dims()).toEqual([0, 1])
+
+    await rerender(at(false))
+    expect(dims()).toEqual([1])
   })
 })
 
@@ -574,6 +845,64 @@ describe('the back gesture', () => {
     expect(onOpenChange.mock.calls).toEqual([[false, 'back']])
     await wait(3000)
     expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+
+  it('leaves the sheet where the finger did until it closes, and lets it return when it does not', async () => {
+    const at = (props: BottomSheetProps) => (
+      <App motion='full'>
+        <Sheet {...props} />
+      </App>
+    )
+    const onBack = jest.fn()
+    const { rerender } = await show(at({ open: true, onBack }))
+    await arrange()
+    await wait(3000)
+    const commit = async () => {
+      const preview = modalStack.previewTop()
+      await act(() => preview?.progress(1))
+      await draw()
+      await act(() => preview?.commit())
+      await wait(50)
+    }
+    await commit()
+    expect(onBack).toHaveBeenCalledTimes(1)
+    expect(moved('sheet')).toBeCloseTo(560)
+    await wait(3000)
+    expect(moved('sheet')).toBeCloseTo(500)
+
+    // Refused
+    await rerender(at({ open: true }))
+    await commit()
+    expect(moved('sheet')).toBeCloseTo(560)
+    await wait(3000)
+    expect(moved('sheet')).toBeCloseTo(500)
+
+    await commit()
+    await rerender(at({ open: false }))
+    expect(moved('sheet')).toBeGreaterThanOrEqual(560)
+    await wait(3000)
+    expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+
+  it('does not take the sheet from a finger', async () => {
+    await show(
+      <App motion='full'>
+        <Sheet defaultOpen onBack={() => undefined} />
+      </App>,
+    )
+    await arrange()
+    await wait(3000)
+    const preview = modalStack.previewTop()
+    await draw()
+    await act(async () => {
+      mockPans.handle!.onActivate?.({ translationY: 0 } as never)
+      mockPans.handle!.onUpdate?.({ translationY: 100 } as never)
+    })
+    await act(() => preview?.progress(0.1))
+    await act(() => preview?.commit())
+    await wait(3000)
+
+    expect(moved('sheet')).toBeCloseTo(600)
   })
 
   it('shows nothing without full motion, or when turned off', async () => {

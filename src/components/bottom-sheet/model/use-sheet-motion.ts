@@ -1,14 +1,24 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo } from 'react'
-import type { LayoutChangeEvent } from 'react-native'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import type { LayoutChangeEvent, ScrollViewProps } from 'react-native'
 import { GestureStateManager, type GestureTouchEvent, type PanGestureActiveEvent, useExclusiveGestures, useNativeGesture, usePanGesture } from 'react-native-gesture-handler'
-import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
-import { type SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useSharedValue, type WithSpringConfig } from 'react-native-reanimated'
+import {
+  type SharedValue,
+  useAnimatedProps,
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+  type WithSpringConfig,
+} from 'react-native-reanimated'
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import type { ModalBackPreview } from '../../../shared/modal-stack'
 import { springTo, useSpatial } from '../../../shared/motion'
+import { useKeyboardHeight } from '../../../shared/overlay'
 import { useTheme } from '../../../theming'
-import { BACK_PREVIEW_SHARE, FLICK_DISTANCE, FLICK_VELOCITY, PULL, SIDEWAYS, STILL } from '../config/sensitivity'
+import { BACK_PREVIEW_SHARE, BACK_WAIT, FLICK_DISTANCE, FLICK_VELOCITY, INPUT_MARGIN, PULL, SIDEWAYS, STILL } from '../config/sensitivity'
 import { resolveTarget, stretch } from '../lib/resolve-target'
+import { revealField } from '../lib/reveal-field'
 import { roomAbove, sheetPoints, surfaceHeight, toPixels, toPoint } from '../lib/sheet-points'
 import type { SheetHost } from './sheet-host-context'
 
@@ -21,12 +31,14 @@ interface SheetMotionOptions {
   safeArea: { top: number; bottom: number }
   snapPoints: number[] | undefined
   gap: number
+  padding: number
   handleHeight: number
   dismissible: boolean
   /** Whether a dragged sheet waits at the bottom for its parent's answer. Turned off when that refused to close it. */
   asking: SharedValue<boolean>
   /** Runs when a drag lets go of the sheet at the bottom. */
   onDragClose(): void
+  scrollTo(offset: number, animated: boolean): void
   finishOpening(): void
   finishClosing(): void
 }
@@ -35,11 +47,26 @@ interface SheetMotionOptions {
  * Where a sheet is. Its one moving value is a position among its resting points, 0 being closed, and all pixels follow
  * from it: a new layout, room or keyboard height moves the sheet without disturbing an animation or a drag.
  */
-export function useSheetMotion({ open, slot, host, safeArea, snapPoints, gap, handleHeight, dismissible, asking, onDragClose, finishOpening, finishClosing }: SheetMotionOptions) {
+export function useSheetMotion({
+  open,
+  slot,
+  host,
+  safeArea,
+  snapPoints,
+  gap,
+  padding,
+  handleHeight,
+  dismissible,
+  asking,
+  onDragClose,
+  scrollTo,
+  finishOpening,
+  finishClosing,
+}: SheetMotionOptions) {
   const { haptic, motionStrength } = useTheme()
   const feedback = useSpatial('expressive', 'default', 'feedback')
   const decoration = useSpatial('expressive', 'default', 'decoration')
-  const keyboard = useReanimatedKeyboardAnimation().height
+  const keyboard = useKeyboardHeight()
 
   const position = useSharedValue(0)
   /** The point it rests at or moves to. */
@@ -47,12 +74,16 @@ export function useSheetMotion({ open, slot, host, safeArea, snapPoints, gap, ha
   /** Whether it is on its way down after a drag. */
   const dropping = useSharedValue(false)
   const closing = useSharedValue(false)
-  /** The drag or back gesture that holds it: the point and pixels it started from. */
-  const held = useSharedValue<{ index: number; pixels: number } | null>(null)
+  /** The drag or `back` gesture that holds it: the point and pixels it started from. */
+  const held = useSharedValue<{ index: number; pixels: number; back: boolean } | null>(null)
   const movedAt = useSharedValue(0)
+  const scrolling = useSharedValue(false)
+  /** Whether a finger moved the sheet or its content since the keyboard last started to move. */
+  const taken = useSharedValue(false)
 
   const screenHeight = useSharedValue(0)
-  const contentHeight = useSharedValue(0)
+  const contentHeight = useSharedValue<number | null>(null)
+  const offset = useSharedValue(0)
   const areaHeight = host?.height ?? screenHeight
   // Over the page the surface reaches below its room, to the bottom of the screen
   const below = host ? host.insets.bottom : safeArea.bottom
@@ -61,16 +92,18 @@ export function useSheetMotion({ open, slot, host, safeArea, snapPoints, gap, ha
   // What moves with the surface: the gap above it, or its end below the room
   const space = host ? gap : tail
 
-  const room = useDerivedValue(() => roomAbove({ height: Math.max(0, areaHeight.value - top - tail), keyboard: -keyboard.value, below }))
-  const surface = useDerivedValue(() => surfaceHeight(snapPoints, room.value) ?? Math.min(handleHeight + contentHeight.value, room.value))
+  const room = useDerivedValue(() => roomAbove({ height: Math.max(0, areaHeight.value - top - tail), keyboard: keyboard.value, below }))
+  const surface = useDerivedValue(() => surfaceHeight(snapPoints, room.value) ?? Math.min(handleHeight + (contentHeight.value ?? 0), room.value))
+  /** How far the content scrolls. */
+  const furthest = useDerivedValue(() => Math.max(0, (contentHeight.value ?? 0) - (surface.value - handleHeight)))
   const points = useDerivedValue(() => sheetPoints({ snapPoints, room: room.value, gap: space, height: surface.value }))
-  const ready = useDerivedValue(() => areaHeight.value > 0 && (Boolean(snapPoints?.length) || contentHeight.value > 0))
+  const ready = useDerivedValue(() => areaHeight.value > 0 && (Boolean(snapPoints?.length) || contentHeight.value !== null))
   const pixels = useDerivedValue(() => Math.max(0, toPixels(position.value, points.value)))
   const progress = useDerivedValue(() => Math.min(1, pixels.value / (points.value[1] || 1)))
   const raised = useDerivedValue(() => (Math.max(0, areaHeight.value - top - tail) - room.value) * progress.value)
 
   const addSheet = host?.addSheet
-  useLayoutEffect(() => addSheet?.(slot, { pixels, progress, raised }), [addSheet, slot, pixels, progress, raised])
+  useLayoutEffect(() => addSheet?.(slot, { pixels, raised }), [addSheet, slot, pixels, raised])
 
   const { move, grab, pull, release, touches } = useMemo(() => {
     const arrive = () => {
@@ -94,11 +127,12 @@ export function useSheetMotion({ open, slot, host, safeArea, snapPoints, gap, ha
       }
     }
 
-    const grab = () => {
+    const grab = (back = false) => {
       'worklet'
       if (closing.value || !ready.value) return
       dropping.value = false
-      held.value = { index: target.value, pixels: pixels.value }
+      taken.value = true
+      held.value = { index: target.value, pixels: pixels.value, back }
       // Stops the animation
       position.value = toPoint(pixels.value, points.value)
     }
@@ -151,14 +185,14 @@ export function useSheetMotion({ open, slot, host, safeArea, snapPoints, gap, ha
     }
 
     return { move, grab, pull, release, touches }
-  }, [position, target, dropping, closing, held, movedAt, points, pixels, ready, asking, dismissible, feedback, haptic, onDragClose, finishOpening, finishClosing])
+  }, [position, target, dropping, closing, held, taken, movedAt, points, pixels, ready, asking, dismissible, feedback, haptic, onDragClose, finishOpening, finishClosing])
 
   // Hiding a screen with `Activity` stops its animations, so they end as it shows again
   // biome-ignore lint/correctness/useExhaustiveDependencies: only then, not in the middle of an animation
   useEffect(() => {
     scheduleOnUI(() => {
       'worklet'
-      if (position.value !== target.value) move(target.value, null)
+      if (held.value || position.value !== target.value) move(target.value, null)
     })
   }, [])
 
@@ -189,7 +223,6 @@ export function useSheetMotion({ open, slot, host, safeArea, snapPoints, gap, ha
   )
 
   const stack = host?.stack
-  const uncovered = host?.uncovered
   const surfaceStyle = useAnimatedStyle(() => {
     const { lift, tops } = stack?.value ?? { lift: pixels.value, tops: [] }
     return {
@@ -199,12 +232,50 @@ export function useSheetMotion({ open, slot, host, safeArea, snapPoints, gap, ha
       transform: [{ translateY: top + room.value + space + (stack ? (tops[slot] ?? lift) : 0) - lift }],
     }
   })
-  const scrimProgress = useDerivedValue(() => progress.value * (uncovered?.value[slot] ?? 1))
 
-  const offset = useSharedValue(0)
-  const onScroll = useAnimatedScrollHandler(({ contentOffset }) => {
-    offset.value = contentOffset.y
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: ({ contentOffset }) => {
+      offset.value = contentOffset.y
+    },
+    onBeginDrag: () => {
+      scrolling.value = true
+      taken.value = true
+    },
+    onEndDrag: () => {
+      scrolling.value = false
+    },
   })
+  // The platform's effect at the end of the content. At its start the sheet follows the finger instead
+  const scrollProps = useAnimatedProps<Pick<ScrollViewProps, 'bounces' | 'overScrollMode'>>(() => {
+    const nearEnd = furthest.value > 0 && offset.value > furthest.value / 2
+    return { bounces: nearEnd, overScrollMode: nearEnd ? 'auto' : 'never' }
+  })
+
+  const onKeyboardStart = useCallback(() => {
+    'worklet'
+    taken.value = scrolling.value || held.value !== null
+  }, [taken, scrolling, held])
+
+  const reveal = useCallback(
+    (top: number, height: number) => {
+      scheduleOnUI(() => {
+        'worklet'
+        if (taken.value || closing.value || asking.value || target.value === 0 || !ready.value) return
+        const next = revealField({
+          top,
+          bottom: Math.min(top + height + INPUT_MARGIN, contentHeight.value ?? 0),
+          offset: offset.value,
+          furthest: furthest.value,
+          shown: points.value.map(point => point - space - handleHeight),
+          index: target.value,
+        })
+        if (next.index !== target.value) move(next.index, feedback)
+        if (next.offset !== offset.value) scheduleOnRN(scrollTo, next.offset, feedback !== null)
+      })
+    },
+    [taken, closing, asking, target, ready, contentHeight, offset, furthest, points, space, handleHeight, move, feedback, scrollTo],
+  )
+
   const handlePan = usePanGesture(useMemo(() => ({ ...touches, enabled: open, activeOffsetY: [-PULL, PULL] as [number, number], maxPointers: 1 }), [touches, open]))
   const contentPan = usePanGesture(
     useMemo(
@@ -226,35 +297,52 @@ export function useSheetMotion({ open, slot, host, safeArea, snapPoints, gap, ha
   // The scrolling starts only once the touch turns out to be no pull, so the content stays at its top during one
   const contentGesture = useExclusiveGestures(contentPan, useNativeGesture())
 
+  const returning = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(returning.current), [])
+
   const startPreview = useCallback((): ModalBackPreview => {
     let ended = false
-    const end = () => {
-      if (ended) return
-      ended = true
-      scheduleOnUI(release)
+    const letGo = () => {
+      scheduleOnUI(() => {
+        'worklet'
+        if (held.value?.back) release()
+      })
     }
+    clearTimeout(returning.current)
     scheduleOnUI(() => {
       'worklet'
-      if (target.value > 0) grab()
+      // Not from a finger
+      if (target.value > 0 && (!held.value || held.value.back)) grab(true)
     })
     return {
       progress(value) {
         if (ended) return
         scheduleOnUI(() => {
           'worklet'
-          pull(Math.min(1, Math.max(0, value)) * surface.value * BACK_PREVIEW_SHARE)
+          if (held.value?.back) pull(Math.min(1, Math.max(0, value)) * surface.value * BACK_PREVIEW_SHARE)
         })
       },
-      // The modal closes it next, from where the finger left it
-      commit: end,
-      cancel: end,
+      commit() {
+        if (ended) return
+        ended = true
+        // The modal closes next, from where the finger left it, unless that is refused
+        returning.current = setTimeout(letGo, BACK_WAIT)
+      },
+      cancel() {
+        if (ended) return
+        ended = true
+        letGo()
+      },
     }
-  }, [grab, pull, release, target, surface])
+  }, [grab, pull, release, held, target, surface])
 
   return {
     surfaceStyle,
-    scrimProgress,
+    progress,
     onScroll,
+    scrollProps,
+    onKeyboardStart,
+    reveal,
     handlePan,
     contentGesture,
     /** The preview is decoration: only with full motion. */
@@ -264,7 +352,8 @@ export function useSheetMotion({ open, slot, host, safeArea, snapPoints, gap, ha
       if (layout.height > 0) screenHeight.value = layout.height
     },
     onContentLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-      contentHeight.value = layout.height
+      // Android lays it out before it has a size, and then it is as wide as its padding, give or take a pixel
+      if (layout.width > padding * 2 + 1) contentHeight.value = layout.height
     },
   }
 }

@@ -95,7 +95,8 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 
 - `<OverlayHost closeLabel='Close'>` sits at the root and draws sheets, dialogs, menus and toasts above the app. Components do not use React Native's `Modal`, which opens a separate window: nothing in the app could draw above it.
 - It brings Gesture Handler's root view and the providers of Keyboard Controller and Teleport, so the app adds none of them. The app does supply a `SafeAreaProvider` around it; Expo Router already has one.
-- Keyboard Controller's provider stops Android's `adjustResize` from shrinking the app for the keyboard, so screens with inputs use its components, such as `KeyboardAvoidingView`.
+- It sets Android's soft input mode to `adjustResize` while it is mounted, also with nothing open. Keyboard Controller's provider stops that mode from shrinking the app, so screens with inputs use its components, such as `KeyboardAvoidingView`. The app's manifest should name the same mode, as Expo's does by default: those components return to the manifest's when they unmount.
+- A sheet follows the keyboard, scrolls its focused input into sight, going up to a higher snap point if it must, and dismisses the keyboard as it closes. Inputs in it need nothing of their own for that.
 - `closeLabel` names the close buttons for screen readers, since the library has no texts of its own.
 - While a dialog or a sheet is open above the app, screen readers reach only the newest one, and the toasts. One that is closing is out of their reach.
 - Every dialog and sheet has a slot of its own, so they are drawn in the order they opened, also when several open at once. A few empty slots are always ready: Android moves content into a slot only once that is on the screen.
