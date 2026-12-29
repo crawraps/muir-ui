@@ -5,6 +5,7 @@ import type { GroupTokens } from '../../components/group'
 import type { ListItemTokens } from '../../components/list'
 import type { FlameTokens, SpinnerTokens } from '../../components/loader'
 import type { PaneTokens } from '../../components/pane'
+import type { TextFieldTokens } from '../../components/text-field'
 import type { Theme } from './types'
 
 /** The tokens of every component, by the component's name. */
@@ -17,6 +18,7 @@ export interface ComponentTokens {
   listItem: ListItemTokens
   pane: PaneTokens
   spinner: SpinnerTokens
+  textField: TextFieldTokens
 }
 
 /** Tokens that restyle a component everywhere: an object, or a function of the theme. */

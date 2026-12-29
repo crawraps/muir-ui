@@ -17,6 +17,7 @@ export {
 } from './components/list'
 export { Flame, type FlameProps, type FlameTokens, Spinner, type SpinnerProps, type SpinnerTokens } from './components/loader'
 export { Pane, type PaneProps, type PaneTokens } from './components/pane'
+export { TextField, type TextFieldProps, type TextFieldTokens } from './components/text-field'
 export { type Corners, useCorners, useGroupShare } from './shared/corners'
 export { type ModalStack, modalStack } from './shared/modal-stack'
 export { type ModalProps, type OpenChangeReason, OverlayHost, type OverlayHostProps } from './shared/overlay'

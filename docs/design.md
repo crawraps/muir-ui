@@ -71,7 +71,7 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - A token derived from another, such as the button's `stateLayerColor` from `labelColor`, follows its final value unless it is set itself.
 - `style` reaches the root view and is for layout: margin, width, position.
 - A component documents only its own tokens. A nested one is reached through a prop that hands it over, like the button's `spinner`.
-- Every component passes `testID` and `ref` to its root.
+- Every component passes `testID` and `ref` to its root. Only `TextField` gives them to its input, like the other props of `TextInput`.
 
 ## Components
 
@@ -87,7 +87,10 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - A list row shows a `prefix`, a `label` over a `description`, and a `postfix`. Its `testID`, `ref` and `style` reach the tile; the role and the accessibility props go to the pressable inside.
 - A row that can be pressed is one element to a screen reader, so a control in it is out of VoiceOver's reach. Such a control goes in a `ListItem`.
 - `List` sets no role. On Android, React Native would then name it by the text of its rows that cannot be focused: every `ListItem`, but no `ListButton` or `ListLink`. TalkBack is expected to read that name first, which no device has confirmed. On iOS React Native has no list role.
-- Inputs are controlled and know nothing of forms: `value`, `onValueChange`, `onBlur`, `error`, `disabled`.
+- Inputs are controlled and know nothing of forms: `value`, `onValueChange`, `onBlur`, `error`, `disabled`. A `TextField` also works without a `value`, but React Native does not report `ref.current.clear()`: the label then follows once the field loses focus.
+- A `TextField` tells its description and error as the input's hint. Android also announces an error as it appears; iOS has no live regions, so there it is only read with the input. `required` is only drawn: the library has no word for it.
+- A press anywhere on a `TextField` but its `end` focuses the input. In a `ScrollView` around it, set `keyboardShouldPersistTaps='handled'`, or a press on the label with the keyboard open only closes it. Sheets and dialogs do.
+- A `multiline` field scrolls its own text. In a sheet a pull down may drag the sheet instead, which no device has shown yet.
 - `FileInput` takes `pick: () => Promise<FileValue | null>`, so the library needs no picker. `FileValue` is `{ uri: string; name: string; size: number | null; mimeType: string | null }`.
 - `Select` and `Dropdown` open a sheet on compact windows and an anchored menu from `medium`.
 

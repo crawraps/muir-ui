@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-native'
-import { BottomSheet, BottomSheetHost, type BottomSheetProps, Button, createStyles, typeStyle, useTheme } from '@uilim/native-ui'
+import { BottomSheet, BottomSheetHost, type BottomSheetProps, Button, createStyles, TextField, typeStyle, useTheme } from '@uilim/native-ui'
 import { type ReactNode, useState } from 'react'
 import { ScrollView, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -73,7 +73,7 @@ export const StackedOverThePage: StoryObj<typeof BottomSheet> = {
       <BottomSheet {...args} trigger={<Button>Open the first</Button>}>
         <Lines count={6} />
         <BottomSheet {...args} label='Second sheet' trigger={<Button>Open the second</Button>}>
-          <Input />
+          <Field />
           <Lines count={2} />
         </BottomSheet>
       </BottomSheet>
@@ -103,6 +103,7 @@ export const LongList: StoryObj<typeof BottomSheet> = {
   },
 }
 
+/** React Native's own input. The other stories use a `TextField`. */
 export const TextInputOverThePage: StoryObj<typeof BottomSheet> = {
   render: args => (
     <Page>
@@ -114,28 +115,28 @@ export const TextInputOverThePage: StoryObj<typeof BottomSheet> = {
   ),
 }
 
-export const TextInputInAHost: StoryObj<typeof BottomSheet> = {
+export const TextFieldInAHost: StoryObj<typeof BottomSheet> = {
   render: args => (
     <HostedPage>
       <BottomSheet {...args} trigger={<Button>Open</Button>}>
-        <Input />
+        <Field />
         <Lines count={2} />
       </BottomSheet>
     </HostedPage>
   ),
 }
 
-/** The first input shows at the lower point. The others need the higher one, and the last also scrolls. */
-export const TextInputsAtALowPoint: StoryObj<typeof BottomSheet> = {
+/** The first field shows at the lower point. The others need the higher one, and the last also scrolls. */
+export const TextFieldsAtALowPoint: StoryObj<typeof BottomSheet> = {
   args: { snapPoints: [40, 100] },
   render: args => (
     <Page>
       <BottomSheet {...args} trigger={<Button>Open</Button>}>
-        <Input />
+        <Field />
         <Lines count={8} />
-        <Input />
+        <Field />
         <Lines count={16} />
-        <Input />
+        <Field />
       </BottomSheet>
     </Page>
   ),
@@ -217,11 +218,18 @@ function Input() {
   return <TextInput accessibilityLabel='Name' style={styles.input} />
 }
 
+function Field() {
+  const styles = useStyles()
+
+  return <TextField label='Name' placeholder='Ada Lovelace' style={styles.field} />
+}
+
 const useStyles = createStyles(theme => ({
   page: { flex: 1, gap: theme.spacing.s, padding: theme.spacing.s },
   hosted: { gap: theme.spacing.s, padding: theme.spacing.s, borderRadius: theme.shape.large, backgroundColor: theme.palette['surface-container-low'] },
   row: { gap: theme.spacing.xs, paddingBottom: theme.spacing.s },
   line: { ...typeStyle(theme, 'body', 'large'), color: theme.palette['on-surface'] },
+  field: { marginBottom: theme.spacing.s },
   input: {
     ...typeStyle(theme, 'body', 'large'),
     minHeight: 48,

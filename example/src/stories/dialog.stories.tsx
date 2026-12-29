@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native'
-import { BottomSheet, BottomSheetHost, Button, createStyles, Dialog, DialogClose, typeStyle } from '@uilim/native-ui'
+import { BottomSheet, BottomSheetHost, Button, createStyles, Dialog, DialogClose, TextField, typeStyle } from '@uilim/native-ui'
 import { type ReactNode, useState } from 'react'
-import { Text, TextInput, View } from 'react-native'
+import { Text, View } from 'react-native'
 
 const TEXT = 'The body of a dialog scrolls when it does not fit, and everything around it stays in place.'
 const PARAGRAPHS = Array.from({ length: 20 }, (_, index) => `${index + 1}. ${TEXT}`)
@@ -46,16 +46,16 @@ export const VeryLongText: StoryObj<typeof Dialog> = {
   ),
 }
 
-/** Stays centred above the keyboard. The last input scrolls into sight. */
-export const TextInputs: StoryObj<typeof Dialog> = {
+/** Stays centred above the keyboard. The last field scrolls into sight. */
+export const TextFields: StoryObj<typeof Dialog> = {
   render: args => (
     <Page>
       <Dialog {...args} trigger={<Button>Open</Button>}>
-        <Input />
+        <TextField label='Name' placeholder='Ada Lovelace' />
         {PARAGRAPHS.slice(0, 6).map(text => (
           <Line key={text}>{text}</Line>
         ))}
-        <Input />
+        <TextField label='Name' placeholder='Ada Lovelace' />
       </Dialog>
     </Page>
   ),
@@ -129,21 +129,7 @@ function Line({ children }: { children: string }) {
   return <Text style={styles.line}>{children}</Text>
 }
 
-function Input() {
-  const styles = useStyles()
-
-  return <TextInput accessibilityLabel='Name' style={styles.input} />
-}
-
 const useStyles = createStyles(theme => ({
   page: { flex: 1, gap: theme.spacing.s, padding: theme.spacing.s },
   line: { ...typeStyle(theme, 'body', 'large'), color: theme.palette['on-surface'] },
-  input: {
-    ...typeStyle(theme, 'body', 'large'),
-    minHeight: 48,
-    paddingHorizontal: theme.spacing.s,
-    borderRadius: theme.shape.small,
-    color: theme.palette['on-surface'],
-    backgroundColor: theme.palette['surface-container-highest'],
-  },
 }))
