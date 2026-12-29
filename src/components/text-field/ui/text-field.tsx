@@ -1,4 +1,4 @@
-import { useId, useImperativeHandle, useRef, useState } from 'react'
+import { useCallback, useId, useImperativeHandle, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, useWindowDimensions, View } from 'react-native'
 import Animated, { interpolateColor, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
 import { joinText, withText } from '../../../shared/children'
@@ -6,6 +6,7 @@ import { alpha } from '../../../shared/color'
 import { CornersReset, useCorners, useGroupShare } from '../../../shared/corners'
 import { ErrorSlide, useRetainedError } from '../../../shared/error-slide'
 import { springTo, timingTo, useEffects, useSpatial } from '../../../shared/motion'
+import { TextScroll } from '../../../shared/text-scroll'
 import { typeStyle, useTheme } from '../../../theming'
 import { useTextFieldTokens } from '../config/tokens'
 import type { TextFieldProps } from '../model/properties'
@@ -37,7 +38,7 @@ export function TextField({
   onValueChange,
   onFocus,
   onBlur,
-  onEndEditing,
+  onScroll,
   tokens: overrides,
   style,
   ref,
@@ -52,12 +53,28 @@ export function TextField({
   const labelId = useId()
 
   const input = useRef<TextInputInstance>(null)
-  useImperativeHandle(ref, () => input.current as TextInputInstance, [])
-
   const [focused, setFocused] = useState(false)
   const [typed, setTyped] = useState(defaultValue ?? '')
+  // The input always gets its text, as React Native would write a `defaultValue` over what was typed when a style changes
+  const text = value ?? typed
+  if (text !== typed) setTyped(text)
+
+  // React Native gives the input a new `clear` after every change and attaches this again, but reports no `clear()`
+  const attach = useCallback((instance: TextInputInstance | null) => {
+    input.current = instance
+    if (!instance) return
+    const { clear } = instance
+    instance.clear = () => {
+      clear.call(instance)
+      setTyped('')
+    }
+  }, [])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: iOS has another native input for `multiline`
+  useImperativeHandle(ref, () => input.current as TextInputInstance, [multiline])
+
+  const editable = !disabled && !readOnly
   const active = focused && !disabled
-  const floating = active || (value ?? typed) !== ''
+  const floating = active || text !== ''
   const invalid = Boolean(error)
   const retainedError = useRetainedError(error)
 
@@ -82,7 +99,7 @@ export function TextField({
   const hasEnd = joinText(end).length > 0
 
   return (
-    <AnimatedPressable accessible={false} disabled={disabled} focusable={false} onPress={() => input.current?.focus()} style={[rootStyle, corners, share, style]}>
+    <AnimatedPressable accessible={false} disabled={disabled} focusable={false} onPress={() => editable && input.current?.focus()} style={[rootStyle, corners, share, style]}>
       <CornersReset>
         {label ? (
           <Animated.View style={rowStyle}>
@@ -91,48 +108,50 @@ export function TextField({
         ) : null}
         <View style={[styles.box, multiline && { height: linesHeight(rows), minHeight: linesHeight(1) }]}>
           <View style={styles.input}>
-            <TextInput
-              accessibilityLabelledBy={label && accessibilityLabel === undefined ? labelId : undefined}
-              // Without it Android would draw the highlight over the text in the full colour
-              {...(selectionColor === undefined ? selectionColors(theme.palette.primary) : { selectionColor })}
-              {...props}
-              accessibilityHint={hints.join(', ') || undefined}
-              accessibilityLabel={accessibilityLabel ?? (label || undefined)}
-              accessibilityState={{ ...accessibilityState, disabled }}
-              allowFontScaling={allowFontScaling}
-              defaultValue={defaultValue}
-              editable={!disabled && !readOnly}
-              maxFontSizeMultiplier={maxFontSizeMultiplier}
-              multiline={multiline}
-              onBlur={event => {
-                setFocused(false)
-                onBlur?.(event)
-              }}
-              onChangeText={text => {
-                setTyped(text)
-                onValueChange?.(text)
-              }}
-              onEndEditing={event => {
-                // The only event that tells of a `clear()`
-                setTyped(event.nativeEvent.text)
-                onEndEditing?.(event)
-              }}
-              onFocus={event => {
-                setFocused(true)
-                onFocus?.(event)
-              }}
-              // Its colour and not the text, which the input is measured by
-              placeholderTextColor={label && !active ? 'transparent' : (placeholderTextColor ?? labelColor)}
-              ref={input}
-              style={[
-                textStyle,
-                { minHeight, paddingHorizontal: paddingInline, paddingVertical: paddingBlock, color: textColor, backgroundColor: inputColor, opacity },
-                corners,
-                hasEnd && styles.besideEnd,
-                multiline ? [styles.multiline, { lineHeight }] : styles.singleLine,
-              ]}
-              value={value}
-            />
+            <TextScroll enabled={editable || Platform.OS === 'ios'} multiline={multiline} onScroll={onScroll}>
+              {reportScroll => (
+                // Not on the input, where Android draws the text with it once more
+                <View collapsable={false} style={[multiline ? styles.multilineFade : styles.singleLine, { opacity }]}>
+                  <TextInput
+                    accessibilityLabelledBy={label && (props['aria-label'] ?? accessibilityLabel) === undefined ? labelId : undefined}
+                    // Without it Android would draw the highlight over the text in the full colour
+                    {...(selectionColor === undefined ? selectionColors(theme.palette.primary) : { selectionColor })}
+                    {...props}
+                    accessibilityHint={hints.join(', ') || undefined}
+                    accessibilityLabel={accessibilityLabel ?? (label || undefined)}
+                    accessibilityState={{ ...accessibilityState, disabled }}
+                    allowFontScaling={allowFontScaling}
+                    editable={editable}
+                    maxFontSizeMultiplier={maxFontSizeMultiplier}
+                    multiline={multiline}
+                    onBlur={event => {
+                      setFocused(false)
+                      onBlur?.(event)
+                    }}
+                    onChangeText={next => {
+                      setTyped(next)
+                      onValueChange?.(next)
+                    }}
+                    onFocus={event => {
+                      setFocused(true)
+                      onFocus?.(event)
+                    }}
+                    onScroll={reportScroll}
+                    // Its colour and not the text, which the input is measured by
+                    placeholderTextColor={label && !active ? 'transparent' : (placeholderTextColor ?? labelColor)}
+                    ref={attach}
+                    style={[
+                      textStyle,
+                      { minHeight, paddingHorizontal: paddingInline, paddingVertical: paddingBlock, color: textColor, backgroundColor: inputColor },
+                      corners,
+                      hasEnd && styles.besideEnd,
+                      multiline ? [styles.multiline, { lineHeight }] : styles.singleLine,
+                    ]}
+                    value={text}
+                  />
+                </View>
+              )}
+            </TextScroll>
             {label ? (
               <FloatingLabel
                 allowFontScaling={allowFontScaling}
@@ -180,6 +199,7 @@ const styles = StyleSheet.create({
   singleLine: { flexGrow: 1 },
   // The box has the height, and the text scrolls in it
   multiline: { flex: 1, textAlignVertical: 'top' },
+  multilineFade: { flex: 1 },
   besideEnd: { borderTopEndRadius: 0, borderBottomEndRadius: 0 },
   end: { flexShrink: 0, flexDirection: 'row', alignItems: 'center' },
   besideInput: { borderTopStartRadius: 0, borderBottomStartRadius: 0 },

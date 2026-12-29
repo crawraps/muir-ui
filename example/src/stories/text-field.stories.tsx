@@ -98,7 +98,7 @@ export const WithEnd: StoryObj<typeof TextField> = {
   },
 }
 
-/** `clear()` is not reported: the label comes down once the field loses focus. */
+/** Clearing brings the label down at once, unless the field has focus. */
 export const ClearedByItsRef: StoryObj<typeof TextField> = {
   render: function Render(args) {
     const input = useRef<TextInputInstance>(null)
@@ -157,13 +157,17 @@ export const InAGroup: StoryObj<typeof TextField> = {
   ),
 }
 
-/** Drag inside the notes: up scrolls them, down may pull the sheet instead. */
+/** Drag inside the notes: down scrolls them back, and pulls the sheet once they are at their top. The second sheet scrolls too. */
 export const InABottomSheet: StoryObj<typeof TextField> = {
   render: args => (
     <Page>
       <BottomSheet label='Sheet' trigger={<Button>Open</Button>}>
         <TextField {...args} description='Press here to focus the field' />
         <TextField {...args} defaultValue={`${LONG}. ${LONG}. ${LONG}. ${LONG}.`} label='Notes' multiline rows={3} />
+      </BottomSheet>
+      <BottomSheet label='Tall sheet' trigger={<Button>Open the tall one</Button>}>
+        <TextField {...args} defaultValue={`${LONG}. ${LONG}. ${LONG}. ${LONG}.`} label='Notes' multiline rows={3} />
+        <View style={{ height: 1200 }} />
       </BottomSheet>
     </Page>
   ),

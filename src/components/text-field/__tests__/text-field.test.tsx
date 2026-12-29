@@ -105,14 +105,101 @@ describe('TextField', () => {
     expect(floats('Name')).toBe(false)
   })
 
-  it('notices on blur that its ref cleared it', async () => {
-    const onEndEditing = jest.fn()
-    await render(<Field defaultValue='Ada' onEndEditing={onEndEditing} />, { wrapper })
-    await fireEvent(input(), 'endEditing', { nativeEvent: { text: '' } })
+  it('gives the input what was typed, whatever changes around it', async () => {
+    const { rerender } = await render(<Field defaultValue='Ada' />, { wrapper })
+    expect(input().props).toMatchObject({ value: 'Ada' })
+    expect(input().props.defaultValue).toBeUndefined()
 
+    await fireEvent.changeText(input(), 'Grace')
+    await rerender(<Field defaultValue='Ada' disabled />)
+    expect(input().props.value).toBe('Grace')
+
+    await rerender(<Field defaultValue='Ada' tokens={{ textColor: '#111111' }} />)
+    expect(styleOf(input())).toMatchObject({ color: '#111111' })
+    expect(input().props.value).toBe('Grace')
+  })
+
+  it('keeps what was typed when the theme changes', async () => {
+    const at = (textColor: string) => {
+      const theme = { components: { textField: { textColor } } }
+      return (
+        <GestureHandlerRootView>
+          <ThemeProvider defaultMotionStrength='none' themes={{ light: theme, dark: theme }}>
+            <Field defaultValue='Ada' />
+          </ThemeProvider>
+        </GestureHandlerRootView>
+      )
+    }
+    const { rerender } = await render(at('#111111'))
+    await fireEvent.changeText(input(), 'Grace')
+    await rerender(at('#222222'))
+
+    expect(styleOf(input())).toMatchObject({ color: '#222222' })
+    expect(input().props.value).toBe('Grace')
+  })
+
+  it('ignores a later change of defaultValue', async () => {
+    const { rerender } = await render(<Field />, { wrapper })
+    await rerender(<Field defaultValue='Ada' />)
     await settle()
+
+    expect(input().props.value).toBe('')
     expect(floats('Name')).toBe(false)
+  })
+
+  it('goes on from the last value when its parent starts or stops controlling it', async () => {
+    const { rerender } = await render(<Field defaultValue='Ada' />, { wrapper })
+    await rerender(<Field value='Grace' />)
+    expect(input().props.value).toBe('Grace')
+
+    await rerender(<Field />)
+    await settle()
+    expect(input().props.value).toBe('Grace')
+    expect(floats('Name')).toBe(true)
+
+    await fireEvent.changeText(input(), 'Grace H')
+    expect(input().props.value).toBe('Grace H')
+  })
+
+  it('is cleared by its ref without focus, and stays cleared', async () => {
+    const ref = createRef<TextInputInstance>()
+    const onValueChange = jest.fn()
+    const { rerender } = await render(<Field defaultValue='Ada' onValueChange={onValueChange} ref={ref} />, { wrapper })
+    const nativeClear = jest.mocked((Object.getPrototypeOf(ref.current) as TextInputInstance).clear).mockClear()
+    await act(async () => ref.current!.clear())
+    await settle()
+    expect(nativeClear).toHaveBeenCalledTimes(1)
+    expect(input().props.value).toBe('')
+    expect(floats('Name')).toBe(false)
+    expect(onValueChange).not.toHaveBeenCalled()
+
+    await rerender(<Field defaultValue='Ada' disabled ref={ref} />)
+    expect(input().props.value).toBe('')
+
+    await fireEvent.changeText(input(), 'Grace')
+    await act(async () => ref.current!.clear())
+    expect(input().props.value).toBe('')
+  })
+
+  it('stays cleared when the end of the editing still tells of the text before', async () => {
+    const ref = createRef<TextInputInstance>()
+    const onEndEditing = jest.fn()
+    await render(<Field defaultValue='Ada' onEndEditing={onEndEditing} onSubmitEditing={() => ref.current!.clear()} ref={ref} />, { wrapper })
+    await fireEvent(input(), 'submitEditing', { nativeEvent: { text: 'Ada' } })
+    await fireEvent(input(), 'endEditing', { nativeEvent: { text: 'Ada' } })
+
+    expect(input().props.value).toBe('')
     expect(onEndEditing).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the value of its parent when its ref clears it', async () => {
+    const ref = createRef<TextInputInstance>()
+    await render(<Field ref={ref} value='Ada' />, { wrapper })
+    await act(async () => ref.current!.clear())
+    await settle()
+
+    expect(input().props.value).toBe('Ada')
+    expect(floats('Name')).toBe(true)
   })
 
   it('follows the value when it is controlled, also when the parent refuses a change', async () => {
@@ -154,6 +241,19 @@ describe('TextField', () => {
 
     await rerender(<Field accessibilityLabel='Search' />)
     expect(input().props.accessibilityLabel).toBe('Search')
+  })
+
+  it('points at its label only while that names it', async () => {
+    const { rerender } = await render(<Field />, { wrapper })
+    const labelId = above(drawn('Name'), (_, { nativeID }) => nativeID).props.nativeID
+    expect(input().props.accessibilityLabelledBy).toBe(labelId)
+
+    await rerender(<Field accessibilityLabel='Search' />)
+    expect(input().props.accessibilityLabelledBy).toBeUndefined()
+
+    await rerender(<Field aria-label='Search' />)
+    expect(input().props.accessibilityLabelledBy).toBeUndefined()
+    expect(input().props['aria-label']).toBe('Search')
   })
 
   it('ends a required label in an asterisk that is not read out', async () => {
@@ -211,11 +311,16 @@ describe('TextField', () => {
     expect(screen.getByText('Rules')).toBeTruthy()
   })
 
-  it('cannot be edited while disabled', async () => {
-    await render(<Field disabled end={<View testID='end' />} readOnly={false} />, { wrapper })
+  it.each([false, true])('cannot be edited while disabled, with multiline %s', async multiline => {
+    await render(<Field disabled end={<View testID='end' />} multiline={multiline} readOnly={false} />, { wrapper })
 
     expect(input().props).toMatchObject({ editable: false, accessibilityState: { disabled: true } })
-    expect(styleOf(input()).opacity).toBe(0.36)
+    // Android would draw an opacity of the input itself on its text once more
+    expect(styleOf(input()).opacity).toBeUndefined()
+    const faded = above(input(), style => style.opacity === 0.36)
+    expect(faded.children).toEqual([input()])
+    expect(styleOf(faded)).toMatchObject(multiline ? { flex: 1 } : { flexGrow: 1 })
+    expect(() => above(drawn('Name'), style => style.opacity === 0.36)).toThrow()
     expect(above(screen.getByTestId('end'), style => style.opacity === 0.36)).toBeTruthy()
   })
 
@@ -223,7 +328,7 @@ describe('TextField', () => {
     await render(<Field readOnly />, { wrapper })
 
     expect(input().props.editable).toBe(false)
-    expect(styleOf(input()).opacity).toBe(1)
+    expect(() => above(input(), style => typeof style.opacity === 'number' && style.opacity < 1)).toThrow()
   })
 
   it('gives its ref the input', async () => {
@@ -232,6 +337,20 @@ describe('TextField', () => {
 
     expect(typeof ref.current?.focus).toBe('function')
     expect(typeof ref.current?.clear).toBe('function')
+  })
+
+  it('gives a callback ref the input once, and runs its cleanup', async () => {
+    const cleanup = jest.fn<() => void>()
+    const ref = jest.fn((_: TextInputInstance | null) => cleanup)
+    const { unmount } = await render(<Field ref={ref} />, { wrapper })
+    await fireEvent.changeText(input(), 'a')
+    await fireEvent.changeText(input(), 'ab')
+    expect(ref).toHaveBeenCalledTimes(1)
+    expect(typeof ref.mock.calls[0]![0]?.clear).toBe('function')
+
+    await unmount()
+    expect(ref).toHaveBeenCalledTimes(1)
+    expect(cleanup).toHaveBeenCalledTimes(1)
   })
 
   it('focuses the input when it is pressed anywhere but on the end', async () => {
@@ -256,9 +375,12 @@ describe('TextField', () => {
     expect(responder).not.toBe(root())
   })
 
-  it('does not take focus while disabled', async () => {
+  it.each<[string, Partial<TextFieldProps>]>([
+    ['disabled', { disabled: true }],
+    ['read only', { readOnly: true }],
+  ])('does not take focus while %s', async (_, props) => {
     const ref = createRef<TextInputInstance>()
-    await render(<Field description='Rules' disabled ref={ref} />, { wrapper })
+    await render(<Field description='Rules' ref={ref} {...props} />, { wrapper })
     const focus = spyOnFocus(ref)
     await fireEvent.press(screen.getByText('Rules'))
 
@@ -313,5 +435,37 @@ describe('TextField', () => {
 
     expect(screen.getByText('Too short')).toBeTruthy()
     expect(ref.current).toBe(before)
+  })
+
+  it('does not move its label on mount, and moves it from there with motion', async () => {
+    const moving = ({ children }: { children: ReactNode }) => (
+      <GestureHandlerRootView>
+        <ThemeProvider defaultMotionStrength='full'>{children}</ThemeProvider>
+      </GestureHandlerRootView>
+    )
+    const scale = (label: string) => {
+      const { transform } = styleOf(above(drawn(label), style => Array.isArray(style.transform)))
+      return (transform as { scale?: number }[]).find(step => step.scale !== undefined)!.scale!
+    }
+    await render(
+      <>
+        <Field />
+        <TextField defaultValue='Ada' label='Filled' />
+      </>,
+      { wrapper: moving },
+    )
+    const seen = [[scale('Name'), scale('Filled')]]
+    for (let frame = 0; frame < 5; frame++) {
+      await act(async () => jest.advanceTimersByTime(16))
+      seen.push([scale('Name'), scale('Filled')])
+    }
+    expect(seen).toEqual(seen.map(() => [1, 0.75]))
+
+    await fireEvent(input(), 'focus')
+    await act(async () => jest.advanceTimersByTime(60))
+    expect(scale('Name')).toBeLessThan(1)
+    expect(scale('Name')).toBeGreaterThan(0.75)
+    await act(async () => jest.advanceTimersByTime(3000))
+    expect(scale('Name')).toBe(0.75)
   })
 })

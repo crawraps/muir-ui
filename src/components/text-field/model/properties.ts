@@ -45,7 +45,7 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'editable
   disabled?: boolean
   /** The lines a `multiline` field shows; longer text scrolls. Defaults to 2. */
   rows?: number
-  /** Makes the field controlled. Without it the field starts with `defaultValue` and keeps the value itself. */
+  /** Makes the field controlled. Without it the field starts with `defaultValue`, whose later changes are ignored, and keeps the value itself. */
   value?: string
   /** Shows while the field is empty. Under a label it waits for focus. */
   placeholder?: string
@@ -58,7 +58,7 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'editable
   /**
    * Reaches the input, not the root view, for `focus()`, `blur()` and `clear()`.
    *
-   * React Native does not report `clear()` or `setNativeProps`. Without a `value` the label then follows once the field loses focus, and stays up when it had none. A controlled field is cleared through its `value`.
+   * `clear()` empties a field without a `value`, and does not run `onValueChange`. A controlled field is cleared through its `value`. A text set by `setNativeProps` is not noticed.
    */
   ref?: Ref<TextInputInstance>
 }

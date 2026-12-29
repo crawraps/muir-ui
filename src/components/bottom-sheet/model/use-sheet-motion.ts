@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import type { LayoutChangeEvent, ScrollViewProps } from 'react-native'
+import { type LayoutChangeEvent, Platform, type ScrollViewProps } from 'react-native'
 import { GestureStateManager, type GestureTouchEvent, type PanGestureActiveEvent, useExclusiveGestures, useNativeGesture, usePanGesture } from 'react-native-gesture-handler'
 import {
   type SharedValue,
@@ -15,6 +15,7 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import type { ModalBackPreview } from '../../../shared/modal-stack'
 import { springTo, useSpatial } from '../../../shared/motion'
 import { INPUT_MARGIN, revealField, useKeyboardHeight } from '../../../shared/overlay'
+import type { TextTouch } from '../../../shared/text-scroll'
 import { useTheme } from '../../../theming'
 import { BACK_PREVIEW_SHARE, BACK_WAIT, FLICK_DISTANCE, FLICK_VELOCITY, PULL, SIDEWAYS, STILL } from '../config/sensitivity'
 import { resolveTarget, stretch } from '../lib/resolve-target'
@@ -79,6 +80,8 @@ export function useSheetMotion({
   const scrolling = useSharedValue(false)
   /** Whether a finger moved the sheet or its content since the keyboard last started to move. */
   const taken = useSharedValue(false)
+
+  const textTouch = useSharedValue<TextTouch>('none')
 
   const screenHeight = useSharedValue(0)
   const contentHeight = useSharedValue<number | null>(null)
@@ -287,14 +290,34 @@ export function useSheetMotion({
         maxPointers: 1,
         onTouchesDown: ({ handlerTag }: GestureTouchEvent) => {
           'worklet'
-          if (offset.value > 0) GestureStateManager.fail(handlerTag)
+          if (offset.value > 0 || textTouch.value === 'scrolled') GestureStateManager.fail(handlerTag)
+        },
+        // On iOS the text may hear of the touch only after the sheet
+        onTouchesMove: ({ handlerTag }: GestureTouchEvent) => {
+          'worklet'
+          if (textTouch.value === 'scrolled' && !held.value) GestureStateManager.fail(handlerTag)
         },
       }),
-      [touches, open, offset],
+      [touches, open, offset, textTouch, held],
     ),
   )
   // The scrolling starts only once the touch turns out to be no pull, so the content stays at its top during one
-  const contentGesture = useExclusiveGestures(contentPan, useNativeGesture())
+  const contentScroll = useNativeGesture(
+    useMemo(
+      () =>
+        Platform.OS === 'android'
+          ? {
+              // The gesture would take every drag of a tall content. Android itself leaves one to a text that can scroll
+              onTouchesDown: ({ handlerTag }: GestureTouchEvent) => {
+                'worklet'
+                if (textTouch.value !== 'none') GestureStateManager.fail(handlerTag)
+              },
+            }
+          : {},
+      [textTouch],
+    ),
+  )
+  const contentGesture = useExclusiveGestures(contentPan, contentScroll)
 
   const returning = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(returning.current), [])
@@ -344,6 +367,7 @@ export function useSheetMotion({
     reveal,
     handlePan,
     contentGesture,
+    textTouch,
     /** The preview is decoration: only with full motion. */
     preview: motionStrength === 'full' ? startPreview : undefined,
     onScreenLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) => {

@@ -33,7 +33,8 @@ export interface BottomSheetProps extends ModalProps {
   tokens?: Partial<BottomSheetTokens>
   /**
    * The sheet scrolls it once it is taller than the sheet. Lists and pagers in it may scroll sideways, but not up and down
-   * by themselves: a pull down would drag the sheet as well.
+   * by themselves: a pull down would drag the sheet as well. The text of a `multiline` `TextField` may: a pull down scrolls
+   * it back first, and drags the sheet from its top. React Native's own multiline `TextInput` does not have this.
    */
   children?: ReactNode
 }

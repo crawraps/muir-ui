@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CornersReset } from '../../../shared/corners'
 import { ModalEntry } from '../../../shared/modal-stack'
 import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useModalState, useOverlay, useRevealInput } from '../../../shared/overlay'
+import { TextTouchContext } from '../../../shared/text-scroll'
 import { PaneBleedContext } from '../../pane'
 import { useBottomSheetTokens } from '../config/tokens'
 import type { BottomSheetProps } from '../model/properties'
@@ -69,22 +70,24 @@ function Sheet({
   const handleHeight = padding * 2 + thumbHeight
   const content = useRef<ViewInstance>(null)
   const scroller = useRef<ComponentRef<typeof Animated.ScrollView>>(null)
-  const { handlePan, contentGesture, onScroll, scrollProps, surfaceStyle, progress, onKeyboardStart, reveal, preview, onScreenLayout, onContentLayout } = useSheetMotion({
-    ...state,
-    open,
-    slot: index,
-    host,
-    safeArea,
-    // Usually a new array with every render
-    // biome-ignore lint/correctness/useExhaustiveDependencies: compared by value
-    snapPoints: useMemo(() => snapPoints, [snapPoints?.join()]),
-    gap,
-    padding,
-    handleHeight,
-    dismissible: allowDismissing,
-    onDragClose: useCallback(() => setOpen(false, 'drag'), [setOpen]),
-    scrollTo: useCallback((y: number, animated: boolean) => scroller.current?.scrollTo({ y, animated }), []),
-  })
+  const { handlePan, contentGesture, onScroll, scrollProps, surfaceStyle, progress, onKeyboardStart, reveal, preview, onScreenLayout, onContentLayout, textTouch } = useSheetMotion(
+    {
+      ...state,
+      open,
+      slot: index,
+      host,
+      safeArea,
+      // Usually a new array with every render
+      // biome-ignore lint/correctness/useExhaustiveDependencies: compared by value
+      snapPoints: useMemo(() => snapPoints, [snapPoints?.join()]),
+      gap,
+      padding,
+      handleHeight,
+      dismissible: allowDismissing,
+      onDragClose: useCallback(() => setOpen(false, 'drag'), [setOpen]),
+      scrollTo: useCallback((y: number, animated: boolean) => scroller.current?.scrollTo({ y, animated }), []),
+    },
+  )
   useRevealInput({ open, content, onStart: onKeyboardStart, reveal })
 
   const insets = host?.insets
@@ -130,7 +133,9 @@ function Sheet({
             >
               <View onLayout={onContentLayout} ref={content} style={{ paddingHorizontal: padding, paddingBottom: padding }}>
                 <CornersReset>
-                  <PaneBleedContext value={0}>{children}</PaneBleedContext>
+                  <PaneBleedContext value={0}>
+                    <TextTouchContext value={textTouch}>{children}</TextTouchContext>
+                  </PaneBleedContext>
                 </CornersReset>
               </View>
             </Animated.ScrollView>

@@ -1,17 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, cleanup, configure, fireEvent, type RenderOptions, render, resetToDefaults, screen } from '@testing-library/react-native'
 import { Activity, createContext, createRef, type ReactElement, type ReactNode, useContext, useState } from 'react'
-import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native'
-import { GestureStateManager, type GestureTouchEvent, type PanGestureActiveEvent, type PanGestureConfig } from 'react-native-gesture-handler'
+import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native'
+import {
+  GestureStateManager,
+  type GestureTouchEvent,
+  type ManualGestureConfig,
+  type NativeGestureConfig,
+  type PanGestureActiveEvent,
+  type PanGestureConfig,
+} from 'react-native-gesture-handler'
 import type { KeyboardHandler } from 'react-native-keyboard-controller'
 import { makeMutable } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
-import { BottomSheet, BottomSheetHost, type BottomSheetProps, type MotionStrength, modalStack, OverlayHost, Pane, ThemeProvider } from '../../../index'
+import { BottomSheet, BottomSheetHost, type BottomSheetProps, type MotionStrength, modalStack, OverlayHost, Pane, TextField, ThemeProvider } from '../../../index'
 import { useCloseModal } from '../../../shared/overlay'
 import { usePaneBleed } from '../../pane'
 
-type Callbacks = Partial<Record<'onActivate' | 'onUpdate' | 'onDeactivate', (event: PanGestureActiveEvent) => void>> & { onTouchesDown?(event: GestureTouchEvent): void }
+type Callbacks = Partial<Record<'onActivate' | 'onUpdate' | 'onDeactivate', (event: PanGestureActiveEvent) => void>> & {
+  [Name in 'onTouchesDown' | 'onTouchesMove']?: (event: GestureTouchEvent) => void
+}
 const mockPans: { handle?: Callbacks; content?: Callbacks } = {}
+/** What watches a text field, and the scrolling of a sheet. */
+const mockTouches: { text?: ManualGestureConfig; scroll?: NativeGestureConfig } = {}
 jest.mock('react-native-gesture-handler', () => {
   const actual = jest.requireActual<typeof import('react-native-gesture-handler')>('react-native-gesture-handler')
   return {
@@ -19,6 +30,15 @@ jest.mock('react-native-gesture-handler', () => {
     usePanGesture(config: PanGestureConfig) {
       mockPans[config.failOffsetX ? 'content' : 'handle'] = config as Callbacks
       return actual.usePanGesture(config)
+    },
+    useManualGesture(config: ManualGestureConfig) {
+      // A ripple is always on
+      if ('enabled' in config) mockTouches.text = config
+      return actual.useManualGesture(config)
+    },
+    useNativeGesture(config: NativeGestureConfig) {
+      mockTouches.scroll = config
+      return actual.useNativeGesture(config)
     },
   }
 })
@@ -743,6 +763,141 @@ describe('dragging', () => {
     await touch()
     expect(fail).toHaveBeenCalledWith(7)
     fail.mockRestore()
+  })
+
+  describe('with a text that scrolls', () => {
+    const PAN = 7
+    const SCROLL = 8
+    const fail = jest.fn<(tag: number) => void>()
+    let restore: (() => void)[] = []
+    beforeEach(() => {
+      const spy = jest.spyOn(GestureStateManager, 'fail').mockImplementation(fail)
+      restore = [() => spy.mockRestore()]
+    })
+    afterEach(() => {
+      for (const undo of restore) undo()
+    })
+
+    const onAndroid = () => {
+      const platform = jest.replaceProperty(Platform, 'OS', 'android')
+      restore.push(() => platform.restore())
+    }
+    const notes = (props?: object) => (
+      <Sheet defaultOpen>
+        <TextField defaultValue='Notes' multiline testID='notes' {...props} />
+      </Sheet>
+    )
+    const scrollText = (y: number) => fireEvent(screen.getByTestId('notes'), 'scroll', { nativeEvent: { contentOffset: { x: 0, y } } })
+    const text = (event: 'onTouchesDown' | 'onTouchesUp' | 'onTouchesCancel') => act(async () => mockTouches.text![event]?.({ handlerTag: 6 } as never))
+    /** What a touch of the sheet's content stops. */
+    async function stopped(event: 'onTouchesDown' | 'onTouchesMove' = 'onTouchesDown') {
+      fail.mockClear()
+      await act(async () => {
+        mockPans.content![event]?.({ handlerTag: PAN } as never)
+        mockTouches.scroll?.[event]?.({ handlerTag: SCROLL } as never)
+      })
+      return fail.mock.calls.map(([tag]) => tag)
+    }
+
+    it('leaves a touch to it while it is scrolled, and drags from its top', async () => {
+      const onScroll = jest.fn()
+      await show(notes({ onScroll }), { wrapper: App })
+      expect(mockTouches.text).toMatchObject({ enabled: true })
+      await text('onTouchesDown')
+      expect(await stopped()).toEqual([])
+      await text('onTouchesUp')
+
+      await scrollText(30)
+      expect(onScroll).toHaveBeenCalledTimes(1)
+      expect(await stopped()).toEqual([])
+      await text('onTouchesDown')
+      expect(await stopped()).toEqual([PAN])
+      // On iOS the sheet may hear of the touch before the field does
+      expect(await stopped('onTouchesMove')).toEqual([PAN])
+
+      await text('onTouchesUp')
+      await scrollText(0)
+      await text('onTouchesDown')
+      expect(await stopped()).toEqual([])
+    })
+
+    it.each(['onTouchesUp', 'onTouchesCancel'] as const)('takes a pull again after %s', async event => {
+      await show(notes(), { wrapper: App })
+      await scrollText(30)
+      await text('onTouchesDown')
+      await text(event)
+
+      expect(await stopped()).toEqual([])
+      expect(await stopped('onTouchesMove')).toEqual([])
+    })
+
+    it('takes a pull again once the touched field is disabled', async () => {
+      onAndroid()
+      const { rerender } = await show(notes(), { wrapper: App })
+      await scrollText(30)
+      await text('onTouchesDown')
+      await rerender(notes({ disabled: true }))
+
+      expect(await stopped()).toEqual([])
+    })
+
+    it('takes a pull again once the field is gone', async () => {
+      const { rerender } = await show(notes(), { wrapper: App })
+      await scrollText(30)
+      await text('onTouchesDown')
+      await rerender(<Sheet defaultOpen />)
+
+      expect(await stopped()).toEqual([])
+    })
+
+    it('forgets where the text was once it has another input', async () => {
+      const { rerender } = await show(notes(), { wrapper: App })
+      await scrollText(30)
+      await text('onTouchesDown')
+      await rerender(notes({ multiline: false }))
+      expect(await stopped()).toEqual([])
+
+      await rerender(notes())
+      await text('onTouchesDown')
+      expect(await stopped()).toEqual([])
+    })
+
+    it('remembers where the text was while the field is disabled', async () => {
+      const { rerender } = await show(notes(), { wrapper: App })
+      await scrollText(30)
+      await rerender(notes({ disabled: true }))
+      await rerender(notes())
+      await text('onTouchesDown')
+      expect(await stopped()).toEqual([PAN])
+    })
+
+    it('does not let go of a drag that has begun', async () => {
+      await show(notes(), { wrapper: App })
+      await arrange()
+      await wait(3000)
+      await scrollText(30)
+      await act(async () => mockPans.content!.onActivate?.({ translationY: 0 } as never))
+      await text('onTouchesDown')
+
+      expect(await stopped('onTouchesMove')).toEqual([])
+    })
+
+    it('leaves the choice between text and sheet to Android', async () => {
+      onAndroid()
+      const { rerender } = await show(notes(), { wrapper: App })
+      expect(await stopped()).toEqual([])
+      await text('onTouchesDown')
+      expect(await stopped()).toEqual([SCROLL])
+
+      // A text that cannot be edited does not scroll there
+      await rerender(notes({ readOnly: true }))
+      expect(mockTouches.text).toMatchObject({ enabled: false })
+    })
+
+    it('does not watch a single line', async () => {
+      await show(notes({ multiline: false }), { wrapper: App })
+      expect(mockTouches.text).toMatchObject({ enabled: false })
+    })
   })
 })
 

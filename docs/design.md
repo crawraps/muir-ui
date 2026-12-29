@@ -87,10 +87,10 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - A list row shows a `prefix`, a `label` over a `description`, and a `postfix`. Its `testID`, `ref` and `style` reach the tile; the role and the accessibility props go to the pressable inside.
 - A row that can be pressed is one element to a screen reader, so a control in it is out of VoiceOver's reach. Such a control goes in a `ListItem`.
 - `List` sets no role. On Android, React Native would then name it by the text of its rows that cannot be focused: every `ListItem`, but no `ListButton` or `ListLink`. TalkBack is expected to read that name first, which no device has confirmed. On iOS React Native has no list role.
-- Inputs are controlled and know nothing of forms: `value`, `onValueChange`, `onBlur`, `error`, `disabled`. A `TextField` also works without a `value`, but React Native does not report `ref.current.clear()`: the label then follows once the field loses focus.
+- Inputs are controlled and know nothing of forms: `value`, `onValueChange`, `onBlur`, `error`, `disabled`. A `TextField` also works without a `value`: it starts with `defaultValue`, ignores its later changes, and is emptied by `ref.current.clear()`, which does not run `onValueChange`.
 - A `TextField` tells its description and error as the input's hint. Android also announces an error as it appears; iOS has no live regions, so there it is only read with the input. `required` is only drawn: the library has no word for it.
 - A press anywhere on a `TextField` but its `end` focuses the input. In a `ScrollView` around it, set `keyboardShouldPersistTaps='handled'`, or a press on the label with the keyboard open only closes it. Sheets and dialogs do.
-- A `multiline` field scrolls its own text. In a sheet a pull down may drag the sheet instead, which no device has shown yet.
+- A `multiline` field scrolls its own text. In a sheet a pull down scrolls the text back first, and drags the sheet once the text is at its top. This was read from the sources, and no device has shown it yet. React Native's own multiline `TextInput` does not have it.
 - `FileInput` takes `pick: () => Promise<FileValue | null>`, so the library needs no picker. `FileValue` is `{ uri: string; name: string; size: number | null; mimeType: string | null }`.
 - `Select` and `Dropdown` open a sheet on compact windows and an anchored menu from `medium`.
 
@@ -106,7 +106,7 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - `BottomSheet` opens over the page, or in the nearest `BottomSheetHost`. There it pushes the content and the older sheets up by its height and a gap, and hides them from screen readers. A host inside another only lays out its content, and its sheets open in the outer one.
 - A `BottomSheetHost` takes the safe areas and margins as `insets` and should reach the bottom of the screen: an open sheet follows the keyboard, which is measured from there.
 - `snapPoints` are the heights a sheet rests at, in percent of its room. Without them it is as tall as its content.
-- A sheet scrolls its own content. A pull down at the top drags the sheet, everything else scrolls. Content may scroll sideways by itself, but not up and down.
+- A sheet scrolls its own content. A pull down at the top drags the sheet, everything else scrolls. Content may scroll sideways by itself, but not up and down, except for the text of a `multiline` `TextField`.
 - A sheet dragged down asks through `onOpenChange` and rises again when `open` stays `true`.
 - `Dialog` always opens over the page, also from a sheet or a `BottomSheetHost`. It is centred between the safe areas and above the keyboard, and scrolls its focused input into sight. When the content does not fit, the body scrolls; a long title and long button labels scroll within a share of their own, so every part stays in reach.
 - `DialogClose` around a button closes the dialog or sheet it is in, also when `allowDismissing` is off.
