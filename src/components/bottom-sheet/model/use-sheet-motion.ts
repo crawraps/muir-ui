@@ -14,11 +14,10 @@ import {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import type { ModalBackPreview } from '../../../shared/modal-stack'
 import { springTo, useSpatial } from '../../../shared/motion'
-import { useKeyboardHeight } from '../../../shared/overlay'
+import { INPUT_MARGIN, revealField, useKeyboardHeight } from '../../../shared/overlay'
 import { useTheme } from '../../../theming'
-import { BACK_PREVIEW_SHARE, BACK_WAIT, FLICK_DISTANCE, FLICK_VELOCITY, INPUT_MARGIN, PULL, SIDEWAYS, STILL } from '../config/sensitivity'
+import { BACK_PREVIEW_SHARE, BACK_WAIT, FLICK_DISTANCE, FLICK_VELOCITY, PULL, SIDEWAYS, STILL } from '../config/sensitivity'
 import { resolveTarget, stretch } from '../lib/resolve-target'
-import { revealField } from '../lib/reveal-field'
 import { roomAbove, sheetPoints, surfaceHeight, toPixels, toPoint } from '../lib/sheet-points'
 import type { SheetHost } from './sheet-host-context'
 

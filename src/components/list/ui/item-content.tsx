@@ -1,6 +1,6 @@
-import { Fragment, type ReactNode } from 'react'
-import { StyleSheet, Text, type TextStyle, View } from 'react-native'
-import { type ChildItem, joinText } from '../../../shared/children'
+import type { ReactNode } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { joinText, withText } from '../../../shared/children'
 import { typeStyle, useTheme } from '../../../theming'
 import type { ListItemContentProps, ListItemTokens } from '../model/properties'
 
@@ -41,20 +41,6 @@ function Side({ color, children }: { color: string; children: ReactNode }) {
   return (
     <View style={[styles.side, holdsText && styles.textSide, { gap: theme.spacing.xs }]}>{withText(items, [typeStyle(theme, 'label', 'small'), styles.sideText, { color }])}</View>
   )
-}
-
-function withText(items: ChildItem[], style: TextStyle[], numberOfLines?: number): ReactNode {
-  return items.map(({ key, node }) => (
-    <Fragment key={key}>
-      {typeof node === 'string' ? (
-        <Text numberOfLines={numberOfLines} style={style}>
-          {node}
-        </Text>
-      ) : (
-        node
-      )}
-    </Fragment>
-  ))
 }
 
 const styles = StyleSheet.create({

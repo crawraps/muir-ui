@@ -1,5 +1,7 @@
 export { BottomSheet, BottomSheetHost, type BottomSheetHostProps, type BottomSheetProps, type BottomSheetTokens } from './components/bottom-sheet'
 export { Button, type ButtonProps, type ButtonTokens, type ButtonVariant, useLabelColor } from './components/button'
+export { ConfirmDialog, type ConfirmDialogProps, Dialog, DialogClose, type DialogCloseProps, type DialogProps, type DialogTokens } from './components/dialog'
+export { DynamicModal, type DynamicModalProps } from './components/dynamic-modal'
 export { Group, type GroupProps, type GroupTokens } from './components/group'
 export {
   List,

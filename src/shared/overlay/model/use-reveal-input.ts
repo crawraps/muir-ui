@@ -2,7 +2,7 @@ import { type RefObject, useCallback } from 'react'
 import type { ViewInstance } from 'react-native'
 import { useGenericKeyboardHandler } from 'react-native-keyboard-controller'
 import { scheduleOnRN } from 'react-native-worklets'
-import { useFocusedInput } from '../../../shared/overlay'
+import { useFocusedInput } from './use-focused-input'
 
 interface RevealInputOptions {
   open: boolean
@@ -13,7 +13,7 @@ interface RevealInputOptions {
   reveal(top: number, height: number): void
 }
 
-/** Shows the focused input of a sheet once the keyboard is up, or once the focus moved on while it is. */
+/** Shows the focused input of a modal once the keyboard is up, or once the focus moved on while it is. */
 export function useRevealInput({ open, content, onStart, reveal }: RevealInputOptions): void {
   const find = useFocusedInput(content, open)
 
@@ -21,7 +21,7 @@ export function useRevealInput({ open, content, onStart, reveal }: RevealInputOp
     // On Android the end of the keyboard's move can come before the focus
     requestAnimationFrame(() => {
       const view = content.current
-      // Keyboard Controller's layout of the input is in window coordinates, and old once the sheet moved or scrolled
+      // Keyboard Controller's layout of the input is in window coordinates, and old once the modal moved or scrolled
       if (view)
         find()?.measureLayout(
           view,

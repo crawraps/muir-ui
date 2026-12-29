@@ -1,3 +1,6 @@
+/** The space kept between the focused input and the keyboard. */
+export const INPUT_MARGIN = 16
+
 interface FieldInput {
   /** The field's ends in the content. */
   top: number
@@ -7,7 +10,7 @@ interface FieldInput {
   furthest: number
   /** How much of the content shows at each point. */
   shown: number[]
-  /** The point the sheet is at. */
+  /** The point the modal is at. A dialog has only one. */
   index: number
 }
 

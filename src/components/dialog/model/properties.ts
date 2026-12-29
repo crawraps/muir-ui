@@ -1,0 +1,44 @@
+import type { ReactElement, ReactNode } from 'react'
+import type { ModalProps } from '../../../shared/overlay'
+
+export interface DialogTokens {
+  /** Background. */
+  containerColor: string
+  /** Corner radius. */
+  shape: number
+  /** Width where the screen has the room for it. */
+  width: number
+  /** Space around the content. */
+  padding: number
+  /** The title. */
+  titleColor: string
+  /** The icon of the close button. */
+  dismissColor: string
+}
+
+export interface DialogProps extends ModalProps {
+  /** Takes the place of the close button's icon. The button keeps its size and name. */
+  dismissButton?: ReactNode
+  /** Restyles this dialog only. */
+  tokens?: Partial<DialogTokens>
+  /** Scrolls when it does not fit. Strings and numbers get the body text style; text that a component renders by itself needs its own `Text`. */
+  children?: ReactNode
+}
+
+export interface DialogCloseProps {
+  /** The element that closes the modal, usually a `Button`. Its own `onPress` runs first. */
+  children: ReactElement<{ onPress?: (...args: never[]) => void }>
+}
+
+export interface ConfirmDialogProps extends Omit<DialogProps, 'children'> {
+  /** What is being confirmed. Scrolls when it does not fit, while the buttons stay in place. */
+  description?: ReactNode
+  /** The label of the button that confirms. */
+  confirmLabel: ReactNode
+  /** The label of the button that cancels. */
+  cancelLabel: ReactNode
+  /** Runs after `onOpenChange` when the confirm button is pressed, also if the parent keeps the dialog open: then it runs again with the next press. */
+  onConfirm(): void
+  /** Runs after `onOpenChange` on any other way of closing, but not when the parent closes the dialog with `open`. */
+  onCancel?(): void
+}

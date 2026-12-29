@@ -5,12 +5,11 @@ import Animated, { type SharedValue, useSharedValue } from 'react-native-reanima
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CornersReset } from '../../../shared/corners'
 import { ModalEntry } from '../../../shared/modal-stack'
-import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useModalState, useOverlay } from '../../../shared/overlay'
+import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useModalState, useOverlay, useRevealInput } from '../../../shared/overlay'
 import { PaneBleedContext } from '../../pane'
 import { useBottomSheetTokens } from '../config/tokens'
 import type { BottomSheetProps } from '../model/properties'
 import { SheetHostContext } from '../model/sheet-host-context'
-import { useRevealInput } from '../model/use-reveal-input'
 import { useSheetMotion } from '../model/use-sheet-motion'
 
 /**

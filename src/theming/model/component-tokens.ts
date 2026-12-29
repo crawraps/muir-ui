@@ -1,5 +1,6 @@
 import type { BottomSheetTokens } from '../../components/bottom-sheet'
 import type { ButtonTokens } from '../../components/button'
+import type { DialogTokens } from '../../components/dialog'
 import type { GroupTokens } from '../../components/group'
 import type { ListItemTokens } from '../../components/list'
 import type { FlameTokens, SpinnerTokens } from '../../components/loader'
@@ -10,6 +11,7 @@ import type { Theme } from './types'
 export interface ComponentTokens {
   bottomSheet: BottomSheetTokens
   button: ButtonTokens
+  dialog: DialogTokens
   flame: FlameTokens
   group: GroupTokens
   listItem: ListItemTokens

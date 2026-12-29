@@ -16,6 +16,3 @@ export const STRETCH = 0.15
 export const BACK_PREVIEW_SHARE = 0.2
 /** How long a sheet waits there, in milliseconds, for the back gesture to close it before it returns. */
 export const BACK_WAIT = 100
-
-/** The space kept between the focused input and the keyboard. */
-export const INPUT_MARGIN = 16

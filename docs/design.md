@@ -105,6 +105,10 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - `snapPoints` are the heights a sheet rests at, in percent of its room. Without them it is as tall as its content.
 - A sheet scrolls its own content. A pull down at the top drags the sheet, everything else scrolls. Content may scroll sideways by itself, but not up and down.
 - A sheet dragged down asks through `onOpenChange` and rises again when `open` stays `true`.
+- `Dialog` always opens over the page, also from a sheet or a `BottomSheetHost`. It is centred between the safe areas and above the keyboard, and scrolls its focused input into sight. When the content does not fit, the body scrolls; a long title and long button labels scroll within a share of their own, so every part stays in reach.
+- `DialogClose` around a button closes the dialog or sheet it is in, also when `allowDismissing` is off.
+- `ConfirmDialog` runs `onOpenChange` first, then `onConfirm` or `onCancel`: the first after its confirm button, the second after every other way of closing it. Neither runs when the parent closes it with `open`.
+- `DynamicModal` is a sheet on compact windows and a dialog from `medium`. It stays open when the window changes, but its children mount anew, so what they must not lose is kept above it.
 - `modalStack` lists the open overlays, latest last:
 
 ```ts
