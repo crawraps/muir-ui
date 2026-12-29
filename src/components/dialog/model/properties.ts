@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
+import type { StyleProp, ViewStyle } from 'react-native'
 import type { ModalProps } from '../../../shared/overlay'
 
 export interface DialogTokens {
@@ -17,12 +18,14 @@ export interface DialogTokens {
 }
 
 export interface DialogProps extends ModalProps {
-  /** Takes the place of the close button's icon. The button keeps its size and name. */
+  /** Takes the place of the close button's icon, unless it draws nothing. The button keeps its size and name. */
   dismissButton?: ReactNode
   /** Restyles this dialog only. */
   tokens?: Partial<DialogTokens>
   /** Scrolls when it does not fit. Strings and numbers get the body text style; text that a component renders by itself needs its own `Text`. */
   children?: ReactNode
+  /** For layout, such as margin and width. The dialog stays in its room above the keyboard: vertical margins and a smaller `maxHeight` count when they are in dp, not in percent. */
+  style?: StyleProp<ViewStyle>
 }
 
 export interface DialogCloseProps {

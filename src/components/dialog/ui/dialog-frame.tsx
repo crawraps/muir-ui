@@ -70,7 +70,7 @@ function Surface({
   const name = closeLabel ?? overlay.closeLabel
   const { newest } = useModalSlot()
   const { shift, opacity } = useDialogMotion({ open, finishOpening, finishClosing })
-  const { available, roomStyle, onRoomLayout } = useDialogRoom()
+  const { available, roomStyle, onRoomLayout } = useDialogRoom(style)
 
   const { s: gap, xs: smallGap } = theme.spacing
   const items = joinText(children)
@@ -114,7 +114,7 @@ function Surface({
                         tokens={{ labelColor: dismissColor, paddingInline: 0, minHeight: DISMISS_SIZE }}
                         variant='text'
                       >
-                        {dismissButton ?? <CloseIcon color={dismissColor} />}
+                        {joinText(dismissButton).length > 0 ? dismissButton : <CloseIcon color={dismissColor} />}
                       </Button>
                     )}
                   </View>

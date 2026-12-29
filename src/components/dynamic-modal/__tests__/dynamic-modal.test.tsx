@@ -136,6 +136,25 @@ describe('DynamicModal', () => {
     }
   })
 
+  it.each<[ReactNode, string]>([
+    [false, ''],
+    ['', ''],
+    [0, '0'],
+  ])('draws %j in both as %j', async (children, text) => {
+    for (const width of [400, 700]) {
+      await resize(width)
+      await show(
+        <App>
+          <DynamicModal defaultOpen testID='modal'>
+            {children}
+          </DynamicModal>
+        </App>,
+      )
+      expect(screen.getByTestId('modal')).toHaveTextContent(text)
+      await cleanup()
+    }
+  })
+
   it('stays open across the change, and reports nothing', async () => {
     const onOpenChange = jest.fn()
     const onOpenChangeComplete = jest.fn()

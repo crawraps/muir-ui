@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, cleanup, configure, fireEvent, type RenderOptions, render, resetToDefaults, screen } from '@testing-library/react-native'
 import { Activity, createRef, type ReactElement, type ReactNode, useState } from 'react'
-import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native'
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewInstance, type ViewStyle } from 'react-native'
 import type { KeyboardHandler } from 'react-native-keyboard-controller'
 import { makeMutable } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
@@ -77,6 +77,12 @@ function Obeying({ onOpenChange, ...props }: Partial<ConfirmDialogProps>) {
 }
 
 const TEXT = 'text'
+/** What draws nothing, and the number that does: each with its text. */
+const FALSY: [ReactNode, string][] = [
+  [false, ''],
+  ['', ''],
+  [0, '0'],
+]
 
 /** Runs what waits for the UI thread, and the frames after it. */
 async function draw() {
@@ -252,6 +258,22 @@ describe('Dialog', () => {
   it('dismissButton replaces the icon only', async () => {
     await show(<Plain defaultOpen dismissButton={<View testID='cross' />} />, { wrapper: App })
     expect(above(screen.getByTestId('cross'), ({ props }) => props.role === 'button' || props.accessibilityRole === 'button')?.props.accessibilityLabel).toBe('Close')
+  })
+
+  it.each([false, '', null])('keeps the icon when dismissButton is %j', async dismissButton => {
+    await show(<Plain defaultOpen dismissButton={dismissButton} />, { wrapper: App })
+    expect(JSON.stringify(closers()[1]!.toJSON()).includes('RNSVGPath')).toBe(true)
+  })
+
+  it.each(FALSY)('draws %j in it as %j', async (children, text) => {
+    await show(
+      <Dialog allowDismissing={false} defaultOpen testID='dialog'>
+        {children}
+      </Dialog>,
+      { wrapper: App },
+    )
+    expect(screen.getByTestId('dialog')).toHaveTextContent(text)
+    expect(screen.getByTestId('dialog').children).toHaveLength(text ? 1 : 0)
   })
 
   it('gives strings in it a text style, and leaves out what it was not given', async () => {
@@ -435,6 +457,21 @@ describe('room', () => {
     expect(animated(scrollerOf(screen.getByText('Yes'))!).maxHeight).toBeCloseTo(third)
   })
 
+  it.each<[string, ViewStyle, number]>([
+    ['takes the margins of its style off', { margin: 1, marginVertical: 10, marginTop: 30 }, 800 - 40],
+    ['takes margins by writing direction off', { marginBlock: 10, marginBlockEnd: 30 }, 800 - 40],
+    ['is no taller for a negative margin', { marginTop: -30 }, 800],
+    ['lets a smaller maxHeight count', { maxHeight: 200, marginTop: 30 }, 200 + m * 2],
+    ['ignores a larger maxHeight', { maxHeight: 2000 }, 800],
+    ['ignores percentages', { maxHeight: '10%', marginTop: '10%' }, 800],
+  ])('%s', async (_, style, height) => {
+    await show(<Confirm style={style} />, { wrapper: App })
+    await layoutOf(room(), 800)
+    const limit = height - m * 2
+    expect(dialogStyle().maxHeight).toBe(limit)
+    expect(animated(scrollerOf(screen.getByText('Yes'))!).maxHeight).toBeCloseTo((limit - m * 2 - s * 2 - xs) / 3)
+  })
+
   it('scrolls the focused input above the keyboard', async () => {
     await show(<Plain defaultOpen />, { wrapper: App })
     await layoutOf(room(), 800)
@@ -607,6 +644,13 @@ describe('ConfirmDialog', () => {
     await pressButton('Yes')
     expect(calls).toEqual(['false close', 'confirm'])
     expect(screen.queryByText('Yes')).toBeNull()
+  })
+
+  it.each(FALSY)('draws %j as its description as %j', async (description, text) => {
+    await show(<Confirm description={description} />, { wrapper: App })
+    expect(screen.getByTestId('dialog')).toHaveTextContent(`Delete${text}NoYes`)
+    // The title, the body if there is one, and the buttons
+    expect(screen.getByTestId('dialog').children).toHaveLength(text ? 3 : 2)
   })
 
   it('takes any node as its description, or none', async () => {

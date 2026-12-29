@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-native'
 import { BottomSheet, Button, ConfirmDialog, createStyles } from '@uilim/native-ui'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { View } from 'react-native'
 
 const TEXT = 'The draft will be deleted from all of your devices. This cannot be undone.'
@@ -46,14 +46,26 @@ export const VeryLongText: StoryObj<typeof ConfirmDialog> = {
   args: { label: `Delete the draft? ${TEXT} ${TEXT}`, description: Array(30).fill(TEXT).join(' '), confirmLabel: 'Delete from all devices', cancelLabel: 'Keep on all devices' },
 }
 
-/** Stays open: every press on a button runs its handler again. */
+/** Closes at the third try. Each one runs its handler, whether the dialog closes or not. */
 export const RefusingToClose: StoryObj<typeof ConfirmDialog> = {
-  args: { open: true },
-  render: args => (
-    <Page>
-      <ConfirmDialog {...args} />
-    </Page>
-  ),
+  render: function Render({ onOpenChange, ...args }) {
+    const [left, setLeft] = useState(0)
+
+    return (
+      <Page>
+        <ConfirmDialog
+          {...args}
+          description={`${TEXT} Tries left: ${left}.`}
+          onOpenChange={(next, reason) => {
+            onOpenChange?.(next, reason)
+            setLeft(next ? 3 : left - 1)
+          }}
+          open={left > 0}
+          trigger={<Button>Open</Button>}
+        />
+      </Page>
+    )
+  },
 }
 
 export const Tokens: StoryObj<typeof ConfirmDialog> = { args: { tokens: { shape: 4, padding: 40, width: 320 } } }
