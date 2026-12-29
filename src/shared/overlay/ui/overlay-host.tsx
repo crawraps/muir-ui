@@ -1,15 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { PortalHost, PortalProvider } from 'react-native-teleport'
 import { hideFromScreenReaders } from '../lib/hide-from-screen-readers'
-import { emptySlots, placeModal, releaseSlot, topSlot } from '../lib/modal-slots'
+import { topSlot } from '../lib/modal-slots'
 import { ModalSlotsContext, OverlayContext } from '../model/overlay-context'
 import type { OverlayHostProps } from '../model/properties'
 import { useBackButton } from '../model/use-back-button'
-
-let hosts = 0
+import { useModalHost } from '../model/use-modal-host'
+import { ModalSlotHosts } from './modal-slot-hosts'
 
 /**
  * Draws sheets, dialogs and toasts above the app. It goes around the whole app, inside a `SafeAreaProvider` and the
@@ -17,18 +17,8 @@ let hosts = 0
  * `adjustResize` no longer shrinks the app for the keyboard: use Keyboard Controller's components for that.
  */
 export function OverlayHost({ closeLabel, back = 'internal', children }: OverlayHostProps) {
-  // The native side looks slots up by name across the whole process, so `useId` is not unique enough
-  const [name] = useState(() => {
-    hosts += 1
-    return `native-ui-${hosts}`
-  })
-  const [slots, setSlots] = useState(emptySlots)
-  const place = useCallback((modal: string, open: boolean) => setSlots(current => placeModal(current, modal, open)), [])
-  const release = useCallback((modal: string) => setSlots(current => releaseSlot(current, modal)), [])
-  const context = useMemo(
-    () => ({ closeLabel, toastSlot: `${name}-toast`, modalSlot: (index: number) => `${name}-modal-${index}`, placeModal: place, releaseModal: release }),
-    [closeLabel, name, place, release],
-  )
+  const { name, slots, places } = useModalHost()
+  const context = useMemo(() => ({ closeLabel, toastSlot: `${name}-toast`, ...places }), [closeLabel, name, places])
   useBackButton(back === 'internal')
 
   return (
@@ -41,10 +31,7 @@ export function OverlayHost({ closeLabel, back = 'internal', children }: Overlay
               <View {...hideFromScreenReaders(topSlot(slots) !== -1)} collapsable={false} style={styles.app}>
                 {children}
               </View>
-              {slots.map((_, index) => {
-                const slot = context.modalSlot(index)
-                return <PortalHost key={slot} name={slot} style={StyleSheet.absoluteFill} />
-              })}
+              <ModalSlotHosts places={places} slots={slots} />
               <PortalHost name={context.toastSlot} style={StyleSheet.absoluteFill} />
             </ModalSlotsContext>
           </OverlayContext>

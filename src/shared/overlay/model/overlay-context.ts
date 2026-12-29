@@ -1,11 +1,8 @@
 import { createContext, useContext } from 'react'
 import { emptySlots, type ModalSlots } from '../lib/modal-slots'
 
-interface OverlayContextValue {
-  /** The default name of close buttons. */
-  closeLabel: string
-  /** The name of the slot for toasts. */
-  toastSlot: string
+/** The functions stay the same between renders. */
+interface ModalPlaces {
   /** The name of a slot for modals, by its place from the bottom. */
   modalSlot(index: number): string
   /** Gives a modal that opens the slot above all others, or notes that it started closing. */
@@ -13,10 +10,37 @@ interface OverlayContextValue {
   releaseModal(modal: string): void
 }
 
+/** What draws modals in slots: the `OverlayHost`, or a part of a screen with sheets of its own. */
+export interface ModalHost {
+  slots: ModalSlots
+  places: ModalPlaces
+}
+
+interface OverlayContextValue extends ModalPlaces {
+  /** The default name of close buttons. */
+  closeLabel: string
+  /** The name of the slot for toasts. */
+  toastSlot: string
+}
+
 export const OverlayContext = createContext<OverlayContextValue | null>(null)
 
 /** Apart from the rest, as it changes with every modal. */
 export const ModalSlotsContext = createContext<ModalSlots>(emptySlots)
+
+interface ModalSlot {
+  /** Its place from the bottom. */
+  index: number
+  /** Whether the modal in it is the newest open one. */
+  newest: boolean
+}
+
+export const ModalSlotContext = createContext<ModalSlot>({ index: 0, newest: false })
+
+/** The slot of the modal this is in. */
+export function useModalSlot(): ModalSlot {
+  return useContext(ModalSlotContext)
+}
 
 /** The nearest `OverlayHost`. */
 export function useOverlay(): OverlayContextValue {

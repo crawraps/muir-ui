@@ -1,0 +1,721 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
+import { act, cleanup, configure, fireEvent, type RenderOptions, render, resetToDefaults, screen } from '@testing-library/react-native'
+import { Activity, createContext, createRef, type ReactElement, type ReactNode, useContext, useState } from 'react'
+import { BackHandler, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native'
+import { GestureStateManager, type GestureTouchEvent, type PanGestureActiveEvent, type PanGestureConfig } from 'react-native-gesture-handler'
+import { makeMutable } from 'react-native-reanimated'
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
+import { BottomSheet, BottomSheetHost, type BottomSheetProps, type MotionStrength, modalStack, OverlayHost, Pane, ThemeProvider } from '../../../index'
+import { useCloseModal } from '../../../shared/overlay'
+import { usePaneBleed } from '../../pane'
+
+type Callbacks = Partial<Record<'onActivate' | 'onUpdate' | 'onDeactivate', (event: PanGestureActiveEvent) => void>> & { onTouchesDown?(event: GestureTouchEvent): void }
+const mockPans: { handle?: Callbacks; content?: Callbacks } = {}
+jest.mock('react-native-gesture-handler', () => {
+  const actual = jest.requireActual<typeof import('react-native-gesture-handler')>('react-native-gesture-handler')
+  return {
+    ...actual,
+    usePanGesture(config: PanGestureConfig) {
+      mockPans[config.failOffsetX ? 'content' : 'handle'] = config as Callbacks
+      return actual.usePanGesture(config)
+    },
+  }
+})
+
+const mockKeyboard = makeMutable(0)
+jest.mock('react-native-keyboard-controller', () => ({
+  ...jest.requireActual<object>('react-native-keyboard-controller/jest'),
+  useReanimatedKeyboardAnimation: () => ({ height: mockKeyboard }),
+}))
+
+const mockHaptic = jest.fn()
+
+const HANDLE = 52
+const Name = createContext('none')
+
+interface AppProps {
+  children?: ReactNode
+  motion?: MotionStrength
+}
+
+function App({ children, motion = 'none' }: AppProps) {
+  return (
+    <ThemeProvider defaultMotionStrength={motion} haptics={mockHaptic} key={motion}>
+      <OverlayHost closeLabel='Close'>{children}</OverlayHost>
+    </ThemeProvider>
+  )
+}
+
+const inHost = (children: ReactNode) => (
+  <App>
+    <BottomSheetHost testID='host'>
+      <Text testID='page'>page</Text>
+      {children}
+    </BottomSheetHost>
+  </App>
+)
+
+const Sheet = ({ children, ...props }: BottomSheetProps) => (
+  <BottomSheet testID='sheet' {...props}>
+    <View testID='content' />
+    {children}
+  </BottomSheet>
+)
+
+function Inside() {
+  const close = useCloseModal()
+  return <Text onPress={() => close()}>{`${useContext(Name)} ${usePaneBleed()}`}</Text>
+}
+
+/** Its parent takes a while to close it. */
+function Later({ onOpenChange, ...props }: BottomSheetProps) {
+  const [open, setOpen] = useState(true)
+  return (
+    <Sheet
+      {...props}
+      onOpenChange={(next, reason) => {
+        onOpenChange?.(next, reason)
+        setTimeout(() => setOpen(next), 700)
+      }}
+      open={open}
+    />
+  )
+}
+
+/** Runs what waits for the UI thread, and the frames after it: there a change made by a reaction waits for the next one. */
+async function draw() {
+  for (let frame = 0; frame < 4; frame++) {
+    await act(async () => {
+      jest.advanceTimersByTime(1)
+      ;(globalThis as unknown as { __mapperRun?(): void }).__mapperRun?.()
+    })
+  }
+}
+
+/** Renders, and draws what follows from it. */
+async function show(ui: ReactElement, options?: RenderOptions) {
+  const { rerender } = await render(ui, options)
+  await draw()
+  return {
+    async rerender(next: ReactElement) {
+      await rerender(next)
+      await draw()
+    },
+  }
+}
+
+async function layout(testID: string, height: number) {
+  await fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height } } })
+  await draw()
+}
+
+async function openKeyboard(height: number) {
+  await act(() => {
+    mockKeyboard.value = -height
+  })
+  await draw()
+}
+
+/** Lays the room out at 800, and the sheet with its handle at `height`. */
+async function arrange(height = 300, { room = 'sheet', content = 'content' } = {}) {
+  await layout(room, 800)
+  await layout(content, height - HANDLE)
+}
+
+const styleOf = (testID: string) => StyleSheet.flatten([screen.getByTestId(testID).props.style, screen.getByTestId(testID).props.jestAnimatedStyle?.value])
+
+/** How far a view is moved down. */
+function moved(testID: string) {
+  let view: ReturnType<typeof screen.getByTestId> | null = screen.getByTestId(testID)
+  while (view && !view.props.jestAnimatedStyle?.value.transform) view = view.parent
+  return view?.props.jestAnimatedStyle.value.transform[0].translateY as number
+}
+
+async function drag(from: 'handle' | 'content', translationY: number, { velocityY = 0, canceled = false } = {}) {
+  await act(async () => {
+    const { onActivate, onUpdate, onDeactivate } = mockPans[from]!
+    onActivate?.({ translationY: 0 } as never)
+    onUpdate?.({ translationY } as never)
+    onDeactivate?.({ translationY, velocityY, canceled } as never)
+  })
+  await draw()
+}
+
+let backListeners: (() => boolean | null | undefined)[] = []
+const pressBack = () => act(() => [...backListeners].reverse().some(listener => listener()))
+const press = (testID: string) => fireEvent.press(screen.getByTestId(testID))
+const closers = () => screen.queryAllByRole('button', { name: 'Close' })
+/** The scrim is drawn under the handle, so its button comes first. */
+const pressScrim = () => fireEvent.press(closers()[0]!)
+async function wait(time: number) {
+  await act(async () => jest.advanceTimersByTime(time))
+  await draw()
+}
+const slots = () => screen.container.queryAll(node => node.type === 'PortalHost').length
+
+function hidden(testID: string) {
+  let view = screen.getByTestId(testID).parent
+  while (view && view.props.accessibilityElementsHidden === undefined) view = view.parent
+  return view?.props.accessibilityElementsHidden
+}
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  configure({ defaultIncludeHiddenElements: true })
+  mockKeyboard.value = 0
+  mockHaptic.mockClear()
+  backListeners = []
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, listener) => {
+    const add = listener as () => boolean
+    backListeners.push(add)
+    return { remove: () => void backListeners.splice(backListeners.indexOf(add), 1) }
+  })
+})
+
+afterEach(async () => {
+  await cleanup()
+  expect(modalStack.size).toBe(0)
+  expect(backListeners).toHaveLength(0)
+  jest.mocked(BackHandler.addEventListener).mockRestore()
+  jest.useRealTimers()
+  resetToDefaults()
+})
+
+describe('BottomSheet', () => {
+  it('the trigger opens it, and keeps its own onPress', async () => {
+    const onPress = jest.fn()
+    const onOpenChange = jest.fn()
+    await show(<Sheet onOpenChange={onOpenChange} trigger={<Pressable onPress={onPress} testID='trigger' />} />, { wrapper: App })
+    expect(screen.queryByTestId('sheet')).toBeNull()
+
+    await press('trigger')
+    await draw()
+    expect(onPress).toHaveBeenCalledTimes(1)
+    expect(onOpenChange.mock.calls).toEqual([[true, 'trigger']])
+    expect(screen.getByTestId('sheet')).toBeTruthy()
+  })
+
+  it('passes style, tokens, testID and ref to its root', async () => {
+    const ref = createRef<ViewInstance>()
+    await show(<Sheet defaultOpen ref={ref} style={{ maxWidth: 640 }} tokens={{ containerColor: '#123456', shape: 3 }} />, { wrapper: App })
+
+    expect(screen.getByTestId('sheet')).toHaveStyle({ backgroundColor: '#123456', borderTopStartRadius: 3, borderTopEndRadius: 3, maxWidth: 640 })
+    expect(screen.getByTestId('sheet')).not.toHaveStyle({ borderBottomStartRadius: 3 })
+    expect(ref.current).toBeTruthy()
+  })
+
+  it('stays out of sight until it is laid out, then rises from below', async () => {
+    const onOpenChangeComplete = jest.fn()
+    await show(<Sheet defaultOpen onOpenChangeComplete={onOpenChangeComplete} />, { wrapper: App })
+    expect(styleOf('sheet').opacity).toBe(0)
+    await layout('sheet', 0)
+    await layout('content', 248)
+    expect(styleOf('sheet').opacity).toBe(0)
+    expect(onOpenChangeComplete).not.toHaveBeenCalled()
+
+    await layout('sheet', 800)
+    expect(styleOf('sheet')).toMatchObject({ opacity: 1, height: 300 })
+    expect(moved('sheet')).toBe(500)
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true]])
+  })
+
+  it('does not show at rest before its opening starts', async () => {
+    await show(
+      <App motion='full'>
+        <Sheet defaultOpen />
+      </App>,
+    )
+    await arrange()
+    expect(moved('sheet')).toBeGreaterThan(780)
+
+    await wait(3000)
+    expect(moved('sheet')).toBeCloseTo(500)
+  })
+
+  it('is as high as its content, up to the room, or as its highest snap point', async () => {
+    const { rerender } = await show(<Sheet defaultOpen />, { wrapper: App })
+    await arrange(1000)
+    expect(styleOf('sheet').height).toBe(800)
+    expect(moved('sheet')).toBe(0)
+
+    await rerender(<Sheet defaultOpen snapPoints={[25, 50]} />)
+    expect(styleOf('sheet').height).toBe(400)
+    expect(moved('sheet')).toBe(600)
+  })
+
+  it('the scrim closes it, unless it cannot be dismissed', async () => {
+    const onOpenChange = jest.fn()
+    const { rerender } = await show(<Sheet allowDismissing={false} defaultOpen onOpenChange={onOpenChange} />, { wrapper: App })
+    await arrange()
+    expect(closers()).toHaveLength(0)
+
+    await rerender(<Sheet defaultOpen onOpenChange={onOpenChange} />)
+    await pressScrim()
+    await draw()
+    expect(onOpenChange.mock.calls).toEqual([[false, 'scrim']])
+    expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+
+  it('back closes it, or runs onBack, also when it cannot be dismissed', async () => {
+    const onBack = jest.fn()
+    const onOpenChange = jest.fn()
+    const { rerender } = await show(<Sheet allowDismissing={false} defaultOpen onBack={onBack} onOpenChange={onOpenChange} />, { wrapper: App })
+    await arrange()
+    await pressBack()
+    await draw()
+    expect(onBack).toHaveBeenCalledTimes(1)
+
+    await rerender(<Sheet allowDismissing={false} defaultOpen onOpenChange={onOpenChange} />)
+    await pressBack()
+    await draw()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    await rerender(<Sheet defaultOpen onOpenChange={onOpenChange} />)
+    await pressBack()
+    await draw()
+    expect(onOpenChange.mock.calls).toEqual([[false, 'back']])
+  })
+
+  it('the label names the sheet and is not drawn', async () => {
+    await show(<Sheet defaultOpen label='Filters' />, { wrapper: App })
+
+    expect(screen.getByRole('header', { name: 'Filters' })).toBeTruthy()
+    expect(screen.queryByText('Filters')).toBeNull()
+  })
+
+  it('the handle is a button named by closeLabel while it can be dismissed', async () => {
+    const onOpenChange = jest.fn()
+    const { rerender } = await show(<Sheet allowDismissing={false} closeLabel='Hide' defaultOpen />, { wrapper: App })
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+
+    await rerender(<Sheet closeLabel='Hide' defaultOpen onOpenChange={onOpenChange} />)
+    await arrange()
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Hide' }).at(-1)!)
+    await draw()
+    expect(onOpenChange.mock.calls).toEqual([[false, 'close']])
+  })
+
+  it('content keeps the context it was written in, but not the bleed of a pane around it', async () => {
+    await show(
+      <Name value='outer'>
+        <Pane variant='list'>
+          <Sheet defaultOpen>
+            <Inside />
+          </Sheet>
+        </Pane>
+      </Name>,
+      { wrapper: App },
+    )
+    await fireEvent.press(screen.getByText('outer 0'))
+    await draw()
+
+    expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+
+  it('moves to its new height when the content grows, and stays open', async () => {
+    const onOpenChange = jest.fn()
+    await show(inHost(<Sheet defaultOpen onOpenChange={onOpenChange} />))
+    await arrange(300, { room: 'host' })
+    expect(moved('page')).toBe(-324)
+
+    await layout('content', 420 - HANDLE)
+    expect(moved('page')).toBe(-444)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('keeps to a snap point that still exists', async () => {
+    const { rerender } = await show(<Sheet defaultOpen snapPoints={[25, 50]} />, { wrapper: App })
+    await arrange()
+    await drag('handle', -200)
+    expect(moved('sheet')).toBe(400)
+
+    await rerender(<Sheet defaultOpen snapPoints={[25]} />)
+    expect(moved('sheet')).toBe(600)
+  })
+
+  it('follows the keyboard', async () => {
+    await show(<Sheet defaultOpen />, { wrapper: App })
+    await arrange(600)
+    await openKeyboard(300)
+
+    expect(styleOf('sheet').height).toBe(500)
+    expect(moved('sheet')).toBe(0)
+  })
+})
+
+describe('over the page', () => {
+  it('reaches below the safe area, and keeps its content above that and the keyboard', async () => {
+    await show(
+      <SafeAreaInsetsContext value={{ top: 40, bottom: 30, left: 0, right: 0 }}>
+        <Sheet defaultOpen />
+      </SafeAreaInsetsContext>,
+      { wrapper: App },
+    )
+    await arrange()
+    expect(styleOf('sheet').height).toBe(330)
+    expect(moved('sheet')).toBe(470)
+
+    await openKeyboard(300)
+    expect(styleOf('sheet').height).toBe(330)
+    expect(moved('sheet')).toBe(200)
+
+    await layout('content', 1000)
+    expect(styleOf('sheet').height).toBe(460 + 30)
+    expect(screen.getByTestId('content').parent?.parent?.parent?.props.contentContainerStyle).toEqual({ paddingBottom: 30 })
+    expect(moved('sheet')).toBe(40)
+  })
+})
+
+describe('dragging', () => {
+  it('closes once when let go at the bottom, with a haptic', async () => {
+    const onOpenChange = jest.fn()
+    const onOpenChangeComplete = jest.fn()
+    await show(<Sheet defaultOpen onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete} />, { wrapper: App })
+    await arrange()
+    await drag('content', 100)
+    expect(mockHaptic).not.toHaveBeenCalled()
+    expect(moved('sheet')).toBe(500)
+
+    await drag('content', 200)
+    expect(onOpenChange.mock.calls).toEqual([[false, 'drag']])
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]])
+    expect(mockHaptic.mock.calls).toEqual([['select']])
+    expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+
+  it('goes on with a flick, unless the touch stopped before it lifted', async () => {
+    await show(<Sheet defaultOpen snapPoints={[25, 50]} />, { wrapper: App })
+    await arrange()
+    await act(async () => {
+      const { onActivate, onUpdate, onDeactivate } = mockPans.handle!
+      onActivate?.({ translationY: 0 } as never)
+      onUpdate?.({ translationY: -40 } as never)
+      jest.advanceTimersByTime(150)
+      onDeactivate?.({ translationY: -40, velocityY: -900, canceled: false } as never)
+    })
+    expect(moved('sheet')).toBe(600)
+
+    await drag('handle', -5, { velocityY: -900 })
+    await drag('handle', -40, { velocityY: -100 })
+    await drag('handle', -40, { velocityY: -900, canceled: true })
+    expect(moved('sheet')).toBe(600)
+
+    await drag('handle', -40, { velocityY: -900 })
+    expect(moved('sheet')).toBe(400)
+  })
+
+  it('stretches past its lowest point when it cannot be dismissed, and never closes', async () => {
+    const onOpenChange = jest.fn()
+    await show(<Sheet allowDismissing={false} defaultOpen onOpenChange={onOpenChange} />, { wrapper: App })
+    await arrange()
+    await act(async () => {
+      mockPans.handle!.onActivate?.({ translationY: 0 } as never)
+      mockPans.handle!.onUpdate?.({ translationY: 200 } as never)
+    })
+    expect(moved('sheet')).toBeCloseTo(500 + (200 * 300 * 0.15) / (300 + 0.15 * 200))
+
+    await act(async () => mockPans.handle!.onDeactivate?.({ translationY: 200, velocityY: 2000, canceled: false } as never))
+    expect(moved('sheet')).toBe(500)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(mockHaptic).not.toHaveBeenCalled()
+  })
+
+  it('rises again when open stays true', async () => {
+    const onOpenChange = jest.fn()
+    await show(<Sheet onOpenChange={onOpenChange} open />, { wrapper: App })
+    await arrange()
+    await drag('handle', 200)
+    expect(onOpenChange.mock.calls).toEqual([[false, 'drag']])
+    expect(moved('sheet')).toBe(500)
+
+    await drag('handle', 200)
+    expect(onOpenChange).toHaveBeenCalledTimes(2)
+    expect(moved('sheet')).toBe(500)
+  })
+
+  it('rises again, then closes, when the parent closes it later', async () => {
+    const onOpenChange = jest.fn()
+    const onOpenChangeComplete = jest.fn()
+    await show(
+      <App motion='full'>
+        <Later onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete} />
+      </App>,
+    )
+    await arrange()
+    await wait(3000)
+    await drag('handle', 200)
+    await wait(690)
+    expect(moved('sheet')).toBeLessThan(800)
+
+    // The parent closes it, and it goes down
+    await wait(20)
+    await wait(3000)
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]])
+    expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+
+  it('only takes a pull down from the content, and leaves the rest to the scrolling', async () => {
+    await show(<Sheet defaultOpen />, { wrapper: App })
+
+    expect(mockPans.content).toMatchObject({ activeOffsetY: 4, failOffsetY: -4, failOffsetX: [-8, 8], maxPointers: 1 })
+  })
+
+  it('leaves scrolled content to the scrolling altogether', async () => {
+    const fail = jest.spyOn(GestureStateManager, 'fail').mockImplementation(() => undefined)
+    await show(<Sheet defaultOpen />, { wrapper: App })
+    const touch = () => act(async () => mockPans.content!.onTouchesDown?.({ handlerTag: 7 } as never))
+    await touch()
+    expect(fail).not.toHaveBeenCalled()
+
+    await fireEvent.scroll(screen.getByTestId('content'), { nativeEvent: { contentOffset: { x: 0, y: 30 } } })
+    await touch()
+    expect(fail).toHaveBeenCalledWith(7)
+    fail.mockRestore()
+  })
+})
+
+describe('closing', () => {
+  const changes: [string, (rerender: (motion: MotionStrength) => Promise<void>) => Promise<unknown>][] = [
+    ['a new layout', () => arrange(420)],
+    ['a new room', () => layout('sheet', 500)],
+    ['the keyboard', () => openKeyboard(300)],
+    ['a finger still on it', () => act(async () => mockPans.handle!.onUpdate?.({ translationY: 20 } as never))],
+    ['its end', () => drag('handle', 20)],
+  ]
+  it.each(changes)('ends although it is interrupted by %s', async (_, interrupt) => {
+    const onOpenChangeComplete = jest.fn()
+    const at = (open: boolean) => (
+      <App motion='full'>
+        <Sheet onOpenChangeComplete={onOpenChangeComplete} open={open} />
+      </App>
+    )
+    const { rerender } = await show(at(true))
+    await arrange()
+    await wait(3000)
+    await act(async () => mockPans.handle!.onActivate?.({ translationY: 0 } as never))
+    await rerender(at(false))
+    await wait(50)
+    await interrupt(async () => undefined)
+    await wait(3000)
+
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]])
+    expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+
+  it('turns around when it is opened again', async () => {
+    const onOpenChangeComplete = jest.fn()
+    const at = (open: boolean) => (
+      <App motion='full'>
+        <Sheet onOpenChangeComplete={onOpenChangeComplete} open={open} />
+      </App>
+    )
+    const { rerender } = await show(at(true))
+    await arrange()
+    await wait(3000)
+    await rerender(at(false))
+    await wait(50)
+    await rerender(at(true))
+    await wait(3000)
+
+    expect(moved('sheet')).toBeCloseTo(500)
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true], [true]])
+  })
+
+  it('ends after its screen was hidden in the middle of it', async () => {
+    const onOpenChangeComplete = jest.fn()
+    const at = (open: boolean, mode: 'visible' | 'hidden' = 'visible') => (
+      <App motion='full'>
+        <Activity mode={mode}>
+          <Sheet onOpenChangeComplete={onOpenChangeComplete} open={open} />
+        </Activity>
+      </App>
+    )
+    const { rerender } = await show(at(true))
+    await arrange()
+    await wait(3000)
+    await rerender(at(false))
+    await wait(50)
+    await rerender(at(false, 'hidden'))
+    await wait(3000)
+    await rerender(at(false))
+
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]])
+    expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+
+  it('ends at once when it was never laid out', async () => {
+    const { rerender } = await show(<Sheet open />, { wrapper: App })
+    await rerender(<Sheet open={false} />)
+
+    expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+})
+
+describe('the back gesture', () => {
+  it('moves the sheet down by a fifth of its height, and closes it or lets it return', async () => {
+    const onOpenChange = jest.fn()
+    await show(
+      <App motion='full'>
+        <Sheet defaultOpen onOpenChange={onOpenChange} />
+      </App>,
+    )
+    await arrange()
+    await wait(3000)
+    const preview = modalStack.previewTop()
+    await act(() => preview?.progress(0.5))
+    await draw()
+    expect(moved('sheet')).toBeCloseTo(530)
+    await act(() => preview?.cancel())
+    await wait(3000)
+    expect(moved('sheet')).toBeCloseTo(500)
+
+    await act(() => modalStack.previewTop()?.commit())
+    expect(onOpenChange.mock.calls).toEqual([[false, 'back']])
+    await wait(3000)
+    expect(screen.queryByTestId('sheet')).toBeNull()
+  })
+
+  it('shows nothing without full motion, or when turned off', async () => {
+    const { rerender } = await show(<Sheet defaultOpen />, { wrapper: App })
+    expect(modalStack.previewTop()).toBeNull()
+
+    await rerender(
+      <App motion='full'>
+        <Sheet backPreview={false} defaultOpen />
+      </App>,
+    )
+    expect(modalStack.previewTop()).toBeNull()
+  })
+})
+
+describe('BottomSheetHost', () => {
+  it('pads by its insets, and passes the other props on', async () => {
+    const ref = createRef<ViewInstance>()
+    await show(
+      <BottomSheetHost contentStyle={{ gap: 7 }} insets={{ top: 1, bottom: 2, start: 3, end: 4 }} ref={ref} style={{ margin: 5 }} testID='host'>
+        <View testID='page' />
+      </BottomSheetHost>,
+      { wrapper: App },
+    )
+
+    expect(screen.getByTestId('host')).toHaveStyle({ margin: 5 })
+    expect(screen.getByTestId('page').parent).toHaveStyle({ gap: 7 })
+    expect(screen.getByTestId('page').parent?.parent?.parent).toHaveStyle({ paddingTop: 1, paddingBottom: 2, paddingStart: 3, paddingEnd: 4 })
+    expect(ref.current).toBeTruthy()
+  })
+
+  it('lifts its content and returns it when the parent of an open sheet unmounts', async () => {
+    const { rerender } = await show(inHost(<Sheet defaultOpen />))
+    await arrange(300, { room: 'host' })
+    expect(moved('page')).toBe(-324)
+    expect(moved('sheet')).toBe(500)
+    expect(screen.getByTestId('sheet')).toHaveStyle({ borderRadius: 16 })
+
+    await rerender(inHost(null))
+    expect(modalStack.size).toBe(0)
+    expect(moved('page')).toBe(0)
+    expect(closers()).toHaveLength(0)
+    expect(hidden('page')).toBe(false)
+  })
+
+  it('has the room between its insets, and follows the keyboard only while a sheet is open', async () => {
+    const at = (children: ReactNode) => (
+      <App>
+        <BottomSheetHost insets={{ top: 40, bottom: 60 }} testID='host'>
+          <View testID='page' />
+          {children}
+        </BottomSheetHost>
+      </App>
+    )
+    const { rerender } = await show(at(null))
+    await layout('host', 900)
+    await openKeyboard(300)
+    expect(moved('page')).toBe(0)
+
+    await rerender(at(<Sheet defaultOpen />))
+    await layout('content', 248)
+    expect(moved('page')).toBe(-(324 + 240))
+    expect(moved('sheet')).toBe(800 - 240 - 300)
+  })
+
+  it('stacks its sheets, with only the newest within reach', async () => {
+    const at = (second: boolean) =>
+      inHost(
+        <>
+          <Sheet defaultOpen />
+          <BottomSheet open={second} testID='second'>
+            <View testID='second content' />
+          </BottomSheet>
+        </>,
+      )
+    const { rerender } = await show(at(false))
+    await arrange(300, { room: 'host' })
+    expect(hidden('page')).toBe(true)
+    expect(hidden('sheet')).toBe(false)
+
+    await rerender(at(true))
+    await layout('second content', 176 - HANDLE)
+    expect(moved('page')).toBe(-524)
+    expect(moved('sheet')).toBe(300)
+    expect(moved('second')).toBe(624)
+    expect(hidden('sheet')).toBe(true)
+    // The older scrim is no button any more
+    expect(closers()).toHaveLength(3)
+
+    await rerender(at(false))
+    expect(moved('page')).toBe(-324)
+    expect(hidden('sheet')).toBe(false)
+    expect(hidden('page')).toBe(true)
+  })
+
+  it('frees its content as the closing starts', async () => {
+    const at = (open: boolean) => (
+      <App motion='full'>
+        <BottomSheetHost testID='host'>
+          <View testID='page' />
+          <Sheet open={open} />
+        </BottomSheetHost>
+      </App>
+    )
+    const { rerender } = await show(at(true))
+    await arrange(300, { room: 'host' })
+    await wait(3000)
+    await rerender(at(false))
+    await wait(50)
+
+    expect(screen.getByTestId('sheet')).toBeTruthy()
+    expect(hidden('page')).toBe(false)
+    expect(closers()).toHaveLength(1)
+  })
+
+  it('leaves the app outside it alone', async () => {
+    await show(
+      <App>
+        <View testID='outside' />
+        <BottomSheetHost>
+          <Sheet defaultOpen />
+        </BottomSheetHost>
+      </App>,
+    )
+
+    expect(hidden('outside')).toBe(false)
+  })
+
+  it('in another host adds no slots: its sheets go to the outer one', async () => {
+    await show(inHost(null))
+    const alone = slots()
+    await cleanup()
+    await show(
+      inHost(
+        <BottomSheetHost testID='inner'>
+          <Sheet defaultOpen />
+        </BottomSheetHost>,
+      ),
+    )
+    expect(slots()).toBe(alone + 1)
+    await arrange(300, { room: 'host' })
+
+    expect(moved('page')).toBe(-324)
+  })
+})

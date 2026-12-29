@@ -1,3 +1,4 @@
+export { BottomSheet, BottomSheetHost, type BottomSheetHostProps, type BottomSheetProps, type BottomSheetTokens } from './components/bottom-sheet'
 export { Button, type ButtonProps, type ButtonTokens, type ButtonVariant, useLabelColor } from './components/button'
 export { Group, type GroupProps, type GroupTokens } from './components/group'
 export {
@@ -16,5 +17,5 @@ export { Flame, type FlameProps, type FlameTokens, Spinner, type SpinnerProps, t
 export { Pane, type PaneProps, type PaneTokens } from './components/pane'
 export { type Corners, useCorners, useGroupShare } from './shared/corners'
 export { type ModalStack, modalStack } from './shared/modal-stack'
-export { OverlayHost, type OverlayHostProps } from './shared/overlay'
+export { type ModalProps, type OpenChangeReason, OverlayHost, type OverlayHostProps } from './shared/overlay'
 export * from './theming'

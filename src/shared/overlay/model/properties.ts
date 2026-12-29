@@ -21,7 +21,7 @@ export interface ModalProps {
   label?: string
   /** Whether the scrim, back, dragging and the close button close it. Defaults to `true`. */
   allowDismissing?: boolean
-  /** Controls the modal. It stays open until this turns `false`, whatever `onOpenChange` was told. */
+  /** Controls the modal. It stays open until this turns `false`, whatever `onOpenChange` was told. Pass `false`, not `undefined`, to close it. */
   open?: boolean
   /** Whether an uncontrolled modal starts open. */
   defaultOpen?: boolean

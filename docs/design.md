@@ -99,6 +99,11 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - `closeLabel` names the close buttons for screen readers, since the library has no texts of its own.
 - While a dialog or a sheet is open above the app, screen readers reach only the newest one, and the toasts. One that is closing is out of their reach.
 - Every dialog and sheet has a slot of its own, so they are drawn in the order they opened, also when several open at once. A few empty slots are always ready: Android moves content into a slot only once that is on the screen.
+- `BottomSheet` opens over the page, or in the nearest `BottomSheetHost`. There it pushes the content and the older sheets up by its height and a gap, and hides them from screen readers. A host inside another only lays out its content, and its sheets open in the outer one.
+- A `BottomSheetHost` takes the safe areas and margins as `insets` and should reach the bottom of the screen: an open sheet follows the keyboard, which is measured from there.
+- `snapPoints` are the heights a sheet rests at, in percent of its room. Without them it is as tall as its content.
+- A sheet scrolls its own content. A pull down at the top drags the sheet, everything else scrolls. Content may scroll sideways by itself, but not up and down.
+- A sheet dragged down asks through `onOpenChange` and rises again when `open` stays `true`.
 - `modalStack` lists the open overlays, latest last:
 
 ```ts

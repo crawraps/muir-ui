@@ -1,14 +1,16 @@
-import { type ReactNode, useContext, useId, useLayoutEffect, useState } from 'react'
+import { type ReactNode, useContext, useId, useLayoutEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Portal } from 'react-native-teleport'
 import { hideFromScreenReaders } from '../lib/hide-from-screen-readers'
 import { slotOf, topSlot } from '../lib/modal-slots'
-import { ModalSlotsContext, useOverlay } from '../model/overlay-context'
+import { type ModalHost, ModalSlotContext, ModalSlotsContext, useOverlay } from '../model/overlay-context'
 
 interface ModalPortalProps {
   layer: 'modal'
   /** Whether the modal is open. Turn it off as the closing starts, and screen readers reach what is below at once. */
   open: boolean
+  /** Draws the modal in this host's slots instead of the `OverlayHost`'s. */
+  host?: ModalHost
   children: ReactNode
 }
 
@@ -33,22 +35,26 @@ export function OverlayPortal(props: ModalPortalProps | ToastPortalProps): React
   )
 }
 
-function ModalPortal({ open, children }: ModalPortalProps) {
-  const { modalSlot } = useOverlay()
-  const slots = useContext(ModalSlotsContext)
+function ModalPortal({ open, host, children }: ModalPortalProps) {
+  const overlay = useOverlay()
+  const overlaySlots = useContext(ModalSlotsContext)
+  const places = host?.places ?? overlay
+  const slots = host?.slots ?? overlaySlots
   const modal = useId()
   const current = slotOf(slots, modal)
   // Without a slot for a moment, as when a Suspense boundary hides it, the content keeps its state in the last one
   const [last, setLast] = useState(current)
   if (current !== -1 && current !== last) setLast(current)
   const index = current === -1 ? last : current
+  const newest = index === topSlot(slots)
+  const slot = useMemo(() => ({ index, newest }), [index, newest])
 
   return (
     <>
-      <ModalPlace modal={modal} open={open} />
+      <ModalPlace modal={modal} open={open} places={places} />
       {index !== -1 && (
-        <Slotted hidden={index !== topSlot(slots)} slot={modalSlot(index)}>
-          {children}
+        <Slotted hidden={!newest} slot={places.modalSlot(index)}>
+          <ModalSlotContext value={slot}>{children}</ModalSlotContext>
         </Slotted>
       )}
     </>
@@ -56,8 +62,7 @@ function ModalPortal({ open, children }: ModalPortalProps) {
 }
 
 /** Goes before the content: effects run in that order, so a modal takes its slot before one inside it that opens with it. */
-function ModalPlace({ modal, open }: { modal: string; open: boolean }) {
-  const { placeModal, releaseModal } = useOverlay()
+function ModalPlace({ modal, open, places: { placeModal, releaseModal } }: { modal: string; open: boolean; places: ModalHost['places'] }) {
   useLayoutEffect(() => placeModal(modal, open), [placeModal, modal, open])
   useLayoutEffect(() => () => releaseModal(modal), [releaseModal, modal])
   return null

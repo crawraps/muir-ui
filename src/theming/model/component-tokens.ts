@@ -1,3 +1,4 @@
+import type { BottomSheetTokens } from '../../components/bottom-sheet'
 import type { ButtonTokens } from '../../components/button'
 import type { GroupTokens } from '../../components/group'
 import type { ListItemTokens } from '../../components/list'
@@ -7,6 +8,7 @@ import type { Theme } from './types'
 
 /** The tokens of every component, by the component's name. */
 export interface ComponentTokens {
+  bottomSheet: BottomSheetTokens
   button: ButtonTokens
   flame: FlameTokens
   group: GroupTokens
