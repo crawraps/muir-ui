@@ -9,7 +9,7 @@ export interface ToastTokens {
   /** The description. */
   descriptionColor: string
   /** The icon of the close button. */
-  closeColor: string
+  dismissColor: string
   /** The label of the action. */
   actionColor: string
   /** Corner radius. */
@@ -40,6 +40,7 @@ export interface ToastOptions {
   onClose?(): void
 }
 
+/** An open toast, as `toasts` of its manager lists it. */
 export type Toast = ToastOptions & { id: string }
 
 export interface ToastManager {
@@ -65,7 +66,7 @@ export interface ToastPreset {
   /** With `high`, iOS reads them out at once. Defaults to `low`. */
   priority?: 'low' | 'high'
   /** Whether the close button and a swipe close them. */
-  dismissible?: boolean
+  allowDismissing?: boolean
   /** Plays once per toast, as it first shows with a preset that has one. */
   haptic?: HapticKind
   /** Restyles them. */
@@ -88,7 +89,7 @@ export interface ToasterProps {
    */
   timeout?: number
   /** Whether the close button and a swipe close toasts. Defaults to `true`. */
-  dismissible?: boolean
+  allowDismissing?: boolean
   /** Gets the manager from `useToastManager`. */
   children?: ReactNode
 }

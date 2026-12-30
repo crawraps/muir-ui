@@ -15,17 +15,17 @@ interface ToastMotionOptions {
   inset: SharedValue<number>
   placement: 'top' | 'bottom'
   leaving: boolean
-  dismissible: boolean
+  allowDismissing: boolean
   /** Runs as a finger starts and stops moving it. */
   onDrag(dragged: boolean): void
-  /** Returns whether that closed it. */
+  /** Closes it. Returns whether it is still open, which `add` may have made it again. */
   onSwipeAway(): boolean
   /** Runs once it is out of sight. */
   onLeft(): void
 }
 
 /** Moves a toast to its place, in and out through its edge, and with a finger. */
-export function useToastMotion({ id, places, inset, placement, leaving, dismissible, onDrag, onSwipeAway, onLeft }: ToastMotionOptions) {
+export function useToastMotion({ id, places, inset, placement, leaving, allowDismissing, onDrag, onSwipeAway, onLeft }: ToastMotionOptions) {
   const spatial = useSpatial('expressive', 'default', 'decoration')
   const feedback = useSpatial('expressive', 'default', 'feedback')
   const effects = useEffects('standard', 'fast', 'decoration')
@@ -100,8 +100,8 @@ export function useToastMotion({ id, places, inset, placement, leaving, dismissi
   }, [place, gone, move, presence, opacity, drag])
 
   const swipeAway = useCallback(() => {
-    // `add` may just have made it a new toast, which stays
-    if (!onSwipeAway()) drag.value = springTo(0, feedback)
+    // `add` may just have made it a new toast, which stays. One that was closed just then leaves from where it is
+    if (onSwipeAway()) drag.value = springTo(0, feedback)
   }, [onSwipeAway, drag, feedback])
 
   const start = useSharedValue(0)
@@ -109,7 +109,7 @@ export function useToastMotion({ id, places, inset, placement, leaving, dismissi
   const swipe = usePanGesture(
     useMemo(
       () => ({
-        enabled: dismissible,
+        enabled: allowDismissing,
         activeOffsetY: [-SWIPE_START, SWIPE_START] as [number, number],
         maxPointers: 1,
         onActivate: () => {
@@ -138,7 +138,7 @@ export function useToastMotion({ id, places, inset, placement, leaving, dismissi
           else drag.value = springTo(0, feedback)
         },
       }),
-      [dismissible, direction, feedback, gone, drag, start, movedAt, onDrag, swipeAway],
+      [allowDismissing, direction, feedback, gone, drag, start, movedAt, onDrag, swipeAway],
     ),
   )
 

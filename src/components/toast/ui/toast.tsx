@@ -16,7 +16,7 @@ import type { DrawnToast } from '../model/use-drawn-toasts'
 import { useToastMotion } from '../model/use-toast-motion'
 import type { ToastPlaces } from '../model/use-toast-stack'
 
-interface ToastProps extends Omit<DrawnToast, 'key'>, Required<Pick<ToasterProps, 'placement' | 'closeLabel' | 'dismissible'>> {
+interface ToastProps extends Omit<DrawnToast, 'key'>, Required<Pick<ToasterProps, 'placement' | 'closeLabel' | 'allowDismissing'>> {
   /** Its `key`, which React keeps to itself. */
   id: number
   preset: ToastPreset | undefined
@@ -45,7 +45,7 @@ export function Toast({
   preset,
   placement,
   closeLabel,
-  dismissible,
+  allowDismissing,
   places,
   inset,
   width,
@@ -59,13 +59,17 @@ export function Toast({
 }: ToastProps) {
   const manager = useToastManager()
   const { theme, haptic } = useTheme()
-  const { containerColor, titleColor, descriptionColor, closeColor, actionColor, shape, padding } = useToastTokens(preset?.tokens)
+  const { containerColor, titleColor, descriptionColor, dismissColor, actionColor, shape, padding } = useToastTokens(preset?.tokens)
   const { fontScale } = useWindowDimensions()
 
   const close = useCallback(() => closeToast(manager, toast), [manager, toast])
+  const swipeAway = useCallback(() => {
+    close()
+    return manager.toasts.some(other => recordOf(other).key === id)
+  }, [close, manager, id])
   const drag = useCallback((dragged: boolean) => onDrag(id, dragged), [onDrag, id])
   const leave = useCallback(() => onLeft(id), [onLeft, id])
-  const { toastStyle, contentStyle, swipe } = useToastMotion({ id, places, inset, placement, leaving, dismissible, onDrag: drag, onSwipeAway: close, onLeft: leave })
+  const { toastStyle, contentStyle, swipe } = useToastMotion({ id, places, inset, placement, leaving, allowDismissing, onDrag: drag, onSwipeAway: swipeAway, onLeft: leave })
 
   // Without its view, nothing may tell of the end of a touch
   useEffect(
@@ -157,17 +161,17 @@ export function Toast({
                 {action.label}
               </Button>
             )}
-            {dismissible && (
+            {allowDismissing && (
               <Button
                 accessibilityLabel={closeLabel}
                 hitSlop={hitSlop}
                 onPress={close}
                 // Its icon stays as far from the end as in a square button
                 style={[styles.close, { minWidth, marginEnd: (BUTTON_SIZE - minWidth) / 2 }]}
-                tokens={{ labelColor: closeColor, paddingInline: 0, minHeight: BUTTON_SIZE }}
+                tokens={{ labelColor: dismissColor, paddingInline: 0, minHeight: BUTTON_SIZE }}
                 variant='text'
               >
-                <CloseIcon color={closeColor} />
+                <CloseIcon color={dismissColor} />
               </Button>
             )}
           </Animated.View>

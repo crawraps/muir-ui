@@ -612,13 +612,13 @@ describe('buttons', () => {
     expect(manager.toasts).toHaveLength(0)
   })
 
-  it('there is none when the toast is not dismissible, and no swipe', async () => {
-    const { rerender } = await show(toaster({ dismissible: false }))
+  it('there is none when the toast does not allow dismissing, and no swipe', async () => {
+    const { rerender } = await show(toaster({ allowDismissing: false }))
     await add('Saved', { type: 'info' })
     expect(closers()).toHaveLength(0)
     expect(pan().enabled).toBe(false)
 
-    await rerender(toaster({ dismissible: false, presets: { info: { dismissible: true } } }))
+    await rerender(toaster({ allowDismissing: false, presets: { info: { allowDismissing: true } } }))
     expect(closers()).toHaveLength(1)
     expect(pan().enabled).toBe(true)
   })
@@ -663,7 +663,7 @@ describe('content', () => {
   })
 
   it.each([false, null, undefined, ''])('draws nothing for %j', async nothing => {
-    await show(toaster({ dismissible: false }))
+    await show(toaster({ allowDismissing: false }))
     await add('Saved', { description: nothing })
     expect(rootOf('Saved')).toHaveTextContent('Saved')
     expect(screen.getByText('Saved').parent!.children).toHaveLength(1)
@@ -909,6 +909,31 @@ describe('swipe', () => {
     })
     expect(manager.toasts).toHaveLength(1)
     expect(placeOf('new').y).toBe(compact)
+  })
+
+  it('one let go just as it was closed leaves from where it is', async () => {
+    await show(toaster({}, 'full'))
+    const id = await add('Saved')
+    await wait(1000)
+    const held = pan()
+    await run(() => {
+      held.onActivate({ translationY: 0 } as never)
+      held.onUpdate({ translationY: -50 } as never)
+    })
+    const y = placeOf('Saved').y
+    await run(() => {
+      // Not drawn leaving yet
+      manager.close(id)
+      held.onDeactivate({ translationY: -50, velocityY: 0, canceled: false } as never)
+    })
+    expect(manager.toasts).toHaveLength(0)
+    let last = y
+    while (screen.queryByText('Saved')) {
+      last = placeOf('Saved').y
+      await wait(5)
+    }
+    // All of its way out, on top of what the finger moved it
+    expect(last).toBeLessThan(y - 50)
   })
 
   it('a toast closed under the finger leaves from where it is', async () => {

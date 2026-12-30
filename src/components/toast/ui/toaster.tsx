@@ -22,7 +22,7 @@ import { Toast } from './toast'
  * three show, the newest in front; a press spreads the stack, and another closes it. It stays spread while a screen
  * reader runs, which could not reach the others otherwise.
  */
-export function Toaster({ manager, placement = 'top', closeLabel, presets, timeout, dismissible, children }: ToasterProps) {
+export function Toaster({ manager, placement = 'top', closeLabel, presets, timeout, allowDismissing, children }: ToasterProps) {
   const { theme } = useTheme()
   const overlay = useOverlay()
   const compact = isCompactWindow(useWindowClass())
@@ -67,8 +67,8 @@ export function Toaster({ manager, placement = 'top', closeLabel, presets, timeo
                 {[...items].reverse().map(({ key, toast, ...item }) => (
                   <Toast
                     {...item}
+                    allowDismissing={presetOf(toast)?.allowDismissing ?? allowDismissing ?? true}
                     closeLabel={closeLabel ?? overlay.closeLabel}
-                    dismissible={presetOf(toast)?.dismissible ?? dismissible ?? true}
                     id={key}
                     inset={inset}
                     key={key}

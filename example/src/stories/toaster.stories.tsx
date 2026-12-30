@@ -8,16 +8,16 @@ const TEXT = 'A long text is cut, so that three toasts fit on the screen and the
 const PRESETS: Record<string, ToastPreset> = {
   tick: { haptic: 'tick' },
   error: { haptic: 'reject', priority: 'high', timeout: 0 },
-  fixed: { dismissible: false, timeout: 3000 },
+  fixed: { allowDismissing: false, timeout: 3000 },
 }
 
 const meta: Meta<typeof Toaster> = {
   title: 'Overlays/Toaster',
   component: Toaster,
-  args: { placement: 'top', dismissible: true, timeout: 5000 },
+  args: { placement: 'top', allowDismissing: true, timeout: 5000 },
   argTypes: {
     placement: { control: 'inline-radio', options: ['top', 'bottom'] },
-    dismissible: { control: 'boolean' },
+    allowDismissing: { control: 'boolean' },
     timeout: { control: 'number' },
     manager: { control: false },
     presets: { control: 'object' },
@@ -72,7 +72,7 @@ export const Presets: StoryObj<typeof Toaster> = {
         <>
           <Button onPress={() => toasts.add({ type: 'tick', title: 'Saved' })}>With a haptic</Button>
           <Button onPress={() => toasts.add({ type: 'error', title: 'Failed', description: 'It stays until it is closed.' })}>An error</Button>
-          <Button onPress={() => toasts.add({ type: 'fixed', title: 'Wait', description: 'It leaves by itself after 3 seconds.' })}>Not dismissible</Button>
+          <Button onPress={() => toasts.add({ type: 'fixed', title: 'Wait', description: 'It leaves by itself after 3 seconds.' })}>No dismissing</Button>
         </>
       )}
     </Page>
@@ -118,7 +118,7 @@ export const Staying: StoryObj<typeof Toaster> = { args: { timeout: 0 } }
 
 /** The same toast from pending to done. Its time starts with the last update. */
 export const Update: StoryObj<typeof Toaster> = {
-  args: { presets: { pending: { timeout: 0, dismissible: false }, done: { haptic: 'tick' } } },
+  args: { presets: { pending: { timeout: 0, allowDismissing: false }, done: { haptic: 'tick' } } },
   render: args => (
     <Page {...args}>
       {toasts => (
@@ -151,7 +151,7 @@ export const AboveTheKeyboard: StoryObj<typeof Toaster> = {
 }
 
 export const Tokens: StoryObj<typeof Toaster> = {
-  args: { presets: { square: { tokens: { shape: 0, padding: 24, containerColor: '#1b5e20', titleColor: '#ffffff', closeColor: '#ffffff', actionColor: '#a5d6a7' } } } },
+  args: { presets: { square: { tokens: { shape: 0, padding: 24, containerColor: '#1b5e20', titleColor: '#ffffff', dismissColor: '#ffffff', actionColor: '#a5d6a7' } } } },
   render: args => (
     <Page {...args}>
       {toasts => <Button onPress={() => toasts.add({ type: 'square', title: 'Saved', action: { label: 'Undo', onPress: () => undefined } })}>Add a toast</Button>}
