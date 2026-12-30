@@ -724,7 +724,7 @@ describe('stack', () => {
     expect(isReachable('a')).toBe(true)
   })
 
-  it('stays spread while a screen reader runs, and its time goes on', async () => {
+  it('stays spread while a screen reader runs', async () => {
     jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockReturnValue(Promise.resolve(true))
     await show()
     await three()
@@ -734,6 +734,12 @@ describe('stack', () => {
       for (const listener of listeners.reader) listener(false as never)
     })
     expect(isReachable('a')).toBe(false)
+  })
+
+  it('its time goes on while a screen reader keeps it spread', async () => {
+    jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockReturnValue(Promise.resolve(true))
+    await show()
+    await three()
     await wait(5000)
     expect(manager.toasts).toHaveLength(0)
   })
