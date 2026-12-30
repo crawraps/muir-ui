@@ -19,7 +19,10 @@ export function timingFrom({ duration, curve }: Transition): WithTimingConfig {
   return { duration, easing: Easing.bezier(...curve), reduceMotion }
 }
 
-/** A spring to `value`. With a `null` config the value jumps and `onEnd(true)` runs at once. `onEnd` is a worklet. */
+/**
+ * A spring to `value`. `onEnd` is a worklet. With a `null` config the value jumps and `onEnd(true)` runs at once, before
+ * the caller assigns the value: do not read or write the same shared value in it.
+ */
 export function springTo(value: number, config: WithSpringConfig | null, onEnd?: (finished: boolean) => void): number {
   'worklet'
   if (config) return withSpring(value, config, finished => onEnd?.(finished === true))
@@ -27,7 +30,10 @@ export function springTo(value: number, config: WithSpringConfig | null, onEnd?:
   return value
 }
 
-/** A timed change to `value`. With a `null` config the value jumps and `onEnd(true)` runs at once. `onEnd` is a worklet. */
+/**
+ * A timed change to `value`. `onEnd` is a worklet. With a `null` config the value jumps and `onEnd(true)` runs at once,
+ * before the caller assigns the value: do not read or write the same shared value in it.
+ */
 export function timingTo(value: number, config: WithTimingConfig | null, onEnd?: (finished: boolean) => void): number {
   'worklet'
   if (config) return withTiming(value, config, finished => onEnd?.(finished === true))

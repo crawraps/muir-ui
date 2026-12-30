@@ -24,7 +24,10 @@ export interface DialogProps extends ModalProps {
   tokens?: Partial<DialogTokens>
   /** Scrolls when it does not fit. Strings and numbers get the body text style; text that a component renders by itself needs its own `Text`. */
   children?: ReactNode
-  /** For layout, such as margin and width. The dialog stays in its room above the keyboard: vertical margins and a smaller `maxHeight` count when they are in dp, not in percent. */
+  /**
+   * For layout, such as margin and width. The dialog stays in its room above the keyboard: vertical margins and a smaller
+   * `maxHeight` count when they are in dp, not in percent. Those of an animated style are ignored.
+   */
   style?: StyleProp<ViewStyle>
 }
 

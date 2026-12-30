@@ -15,3 +15,9 @@ Before opening a pull request:
 1. Open an issue first for anything larger than a fix. [The design](docs/design.md) says what is in scope.
 2. Add a test that fails without your change. Check motion and gestures in the example.
 3. Describe the change for users with `bun run changeset`.
+
+## Releases
+
+Merged changesets collect in a release pull request, which GitHub Actions keeps up to date. When the maintainer merges it, `release.yaml` checks the package, stages it on npm and tags the commit. The version becomes public once the maintainer approves it on npm.
+
+Staging is off until the repository variable `NPM_STAGING` is `true`. Before that, the maintainer publishes by hand with `npm publish` and pushes the tag `v<version>`.

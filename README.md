@@ -2,7 +2,7 @@
 
 Material 3 components for React Native, themed entirely by your app and animated with Reanimated.
 
-**Early days.** The theme works; the components are next. The [design](docs/design.md) describes the scope and the public API, which can still change in any `0.x` version.
+Version 0.1 has buttons, groups, a text field, lists, panes, loaders, bottom sheets, dialogs and toasts. Selection controls come next. The API can still change in any `0.x` version; the [design](docs/design.md) describes the scope and the reasons.
 
 Works with React Native 0.88 and up on the New Architecture, with or without Expo.
 
@@ -12,17 +12,136 @@ Works with React Native 0.88 and up on the New Architecture, with or without Exp
 npx expo install @uilim/native-ui react-native-reanimated react-native-worklets react-native-gesture-handler react-native-safe-area-context react-native-svg react-native-keyboard-controller react-native-teleport
 ```
 
-Without Expo, install the same packages with your package manager.
+Then rebuild the app, since most of these have native code. Expo Go does not include `react-native-teleport`, so use a [development build](https://docs.expo.dev/develop/development-builds/introduction/).
 
-Put Gesture Handler's `GestureHandlerRootView` at the root of the app. Components that respond to a press need it.
+Without Expo, install the same packages with your package manager and add the Worklets plugin to `babel.config.js`, last. Expo adds it for you.
+
+```js
+module.exports = {
+  presets: ['module:@react-native/babel-preset'],
+  plugins: ['react-native-worklets/plugin'],
+}
+```
+
+## Set up
+
+Wrap the app once, in this order:
+
+```tsx
+import { OverlayHost, ThemeProvider } from '@uilim/native-ui'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <OverlayHost closeLabel='Close'>
+          <Home />
+        </OverlayHost>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  )
+}
+```
+
+- Expo Router already has a `SafeAreaProvider`. Leave yours out there, and put the other two in the root layout.
+- `OverlayHost` draws sheets, dialogs and toasts above the app. It contains Gesture Handler's `GestureHandlerRootView` and Keyboard Controller's `KeyboardProvider`, so do not add your own.
+- `closeLabel` names the close buttons for screen readers. The library has no texts of its own.
+- **Android's keyboard no longer resizes your screens** inside `OverlayHost`. Sheets and dialogs move by themselves; for screens with inputs, use Keyboard Controller's `KeyboardAwareScrollView` or `KeyboardAvoidingView`. Keep `softwareKeyboardLayoutMode` at `resize` in the app config, which is Expo's default (`adjustResize` in a manifest of your own).
+
+## Use
+
+### Button
+
+```tsx
+import { Button } from '@uilim/native-ui'
+
+function Save({ saving, onSave }: { saving: boolean; onSave(): void }) {
+  return (
+    <Button variant='filled' pending={saving} onPress={onSave}>
+      Save
+    </Button>
+  )
+}
+```
+
+`variant` is `filled`, `tonal`, `outlined` (the default) or `text`.
+
+### Bottom sheet
+
+In a `BottomSheetHost`, an open sheet pushes the screen's content up. Without a host it covers the page. Let the host reach the bottom of the screen and give it the safe areas as `insets`.
+
+```tsx
+import { BottomSheet, BottomSheetHost, Button, DialogClose, TextField } from '@uilim/native-ui'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+
+function Home() {
+  const { top, bottom } = useSafeAreaInsets()
+  return (
+    <BottomSheetHost insets={{ top, bottom, start: 16, end: 16 }}>
+      <BottomSheet label='New note' trigger={<Button>Add a note</Button>}>
+        <TextField label='Title' />
+        <DialogClose>
+          <Button variant='filled'>Done</Button>
+        </DialogClose>
+      </BottomSheet>
+    </BottomSheetHost>
+  )
+}
+```
+
+### Dialog
+
+```tsx
+import { Button, ConfirmDialog, useTheme } from '@uilim/native-ui'
+import { useState } from 'react'
+
+function DeleteNote({ onDelete }: { onDelete(): void }) {
+  const { theme } = useTheme()
+  const [open, setOpen] = useState(false)
+  return (
+    <ConfirmDialog
+      label='Delete the note?'
+      description='You cannot undo this.'
+      confirmLabel='Delete'
+      cancelLabel='Keep'
+      open={open}
+      onOpenChange={setOpen}
+      onConfirm={onDelete}
+      trigger={<Button tokens={{ labelColor: theme.palette.error }}>Delete</Button>}
+    />
+  )
+}
+```
+
+`Dialog` takes any content, and `DynamicModal` is a sheet on phones and a dialog on wider windows. All of them work with a `trigger`, with `open` and `onOpenChange`, or both. To close one, pass `false`: `undefined` leaves it as it is.
+
+### Toast
+
+The manager can live outside React. Give it one `Toaster`, inside the `OverlayHost`.
+
+```tsx
+import { createToastManager, Toaster } from '@uilim/native-ui'
+
+export const toasts = createToastManager()
+
+// Next to your screens, inside OverlayHost
+const toaster = <Toaster manager={toasts} />
+
+// Anywhere
+toasts.add({ title: 'Note deleted', action: { label: 'Undo', onPress: restoreNote } })
+```
+
+A toast stays for 5 seconds. Set `timeout` for another time, or to 0 to keep it.
 
 ## Theme
 
 ```tsx
 import { createStyles, ThemeProvider, typeStyle, useTheme } from '@uilim/native-ui'
+import { Text } from 'react-native'
 
 const themes = {
-  light: { palette: { primary: '#6750a4' } },
+  light: { palette: { primary: '#6750a4', background: '#fef7ff', 'on-background': '#1d1b20' /* and the rest */ } },
   dark: { palette: { primary: '#d0bcff' } },
 }
 
@@ -45,12 +164,28 @@ const useStyles = createStyles(theme => ({
 }))
 ```
 
-- Themes are partial. Whatever you leave out comes from the built-in theme, which is dark. Define them outside a component, so styles are built only once.
+- Themes are partial. Whatever you leave out comes from the built-in theme, which is dark, so a light theme needs its whole palette. Define them outside a component, so styles are built only once.
 - Every length is in density-independent pixels.
 - Pass `storage` to keep the person's choice of scheme, motion and effects. It must be synchronous, like MMKV.
 - To use your own fonts, load them, then name one for each weight in `typeface.fonts`.
 
-Related: `@uilim/form` binds these components to a schema, and `@uilim/navigation` provides matching screen transitions. Neither is needed to use this one.
+Each component also has typed `tokens`: for one component as a prop, or for all of them in the theme.
+
+```tsx
+// One button
+const square = <Button tokens={{ shape: 8 }}>Square</Button>
+
+// Every button in this theme
+const dark = { components: { button: { shape: 8 } } }
+```
+
+## See it
+
+CI builds an Android app that shows every component. Open the newest green run of the [Android workflow](https://github.com/crawraps/uilim-native-ui/actions/workflows/android.yaml), signed in to GitHub, and download `showcase-android`.
+
+## For coding agents
+
+The package ships a guide for agents that build an app with it: `node_modules/@uilim/native-ui/skills/native-ui/SKILL.md`. Point your `AGENTS.md` or a skill of your own at that file.
 
 ## License
 

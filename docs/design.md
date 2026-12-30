@@ -10,6 +10,8 @@ In: the theme, 24 components, overlays, and the preferences that affect how they
 
 Out: navigation, forms, icons beyond the few the components draw, storage, text in any language, and anything about a specific app.
 
+**Built in 0.1.0:** the theme, `OverlayHost`, `Button`, `Group`, `TextField`, `List` with its three rows, `Pane`, both loaders, `BottomSheet` with its host, `Dialog`, `ConfirmDialog`, `DynamicModal` and `Toaster`. The rest of this document's components, `/frost` and `/blur` come later.
+
 ## Entry points
 
 | Import | Holds | Extra peers |
@@ -19,6 +21,10 @@ Out: navigation, forms, icons beyond the few the components draw, storage, text 
 | `@uilim/native-ui/blur` | `BlurBackdrop`, for scrims and glass | `expo-blur` |
 
 Required peers: `react`, `react-native`, `react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`, `react-native-safe-area-context`, `react-native-svg`, `react-native-keyboard-controller`, `react-native-teleport`.
+
+Teleport moves native views to where overlays are drawn. The React tree stays as written, so a sheet's content still reads the context around it, such as a form's. A portal in JavaScript would lose that, and React Native's `Modal` opens a separate window.
+
+Reanimated's worklets need `react-native-worklets/plugin` in the app's Babel configuration. `babel-preset-expo` adds it; other apps do it themselves.
 
 ## Theme
 
@@ -69,6 +75,7 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - Order, later wins: component defaults, `variant` defaults, `theme.components.button`, the `tokens` prop.
 - `theme.components` restyles a component everywhere. It takes an object, or a function of the theme.
 - A token derived from another, such as the button's `stateLayerColor` from `labelColor`, follows its final value unless it is set itself.
+- React Native does not pass text colour down to children, so `Pane`, `BottomSheet` and `Dialog` have no `contentColor` token. The app colours its own `Text`.
 - `style` reaches the root view and is for layout: margin, width, position.
 - A component documents only its own tokens. A nested one is reached through a prop that hands it over, like the button's `spinner`.
 - Every component passes `testID` and `ref` to its root. Only `TextField` gives them to its input, like the other props of `TextInput`.
@@ -84,6 +91,10 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 | Feedback | `Progress`, `Spinner`, `Flame`, `Frost` |
 
 - Strings in a `Button` get the label's text style; other nodes render as they are. `useLabelColor()` gives an icon the label's colour.
+- A `Group` hands its corners and an even share of its size to its children without wrapping them. `Button`, `TextField`, `Pane` and the list rows take both. An app's own child calls `useCorners(shape)`, with the radius it has outside a group, and `useGroupShare()`, placed before its own style so that style can override it.
+- The share is `flex: 1` in a horizontal group and `flexGrow: 1` in a vertical one, so a child of a vertical group overrides it with `flexGrow`. A `ScrollView` has a `flexGrow` of its own that wins over a `flex` given to it, so a child whose root is one turns `flex` into `flexGrow`, as `Pane` does.
+- `Pane` has two variants, `surface` and `list`, and scrolls with `scroll`. The web's `as` and `fixed` are gone: there are no elements to choose, and a fixed pane is one without `scroll`.
+- `Spinner` is a grid of squares with a light running around it; `trail` sets how many are lit. `Flame` is an animated flame, and the library's one picture. Both stop with `paused` and take a `label` for screen readers.
 - A list row shows a `prefix`, a `label` over a `description`, and a `postfix`. Its `testID`, `ref` and `style` reach the tile; the role and the accessibility props go to the pressable inside.
 - A row that can be pressed is one element to a screen reader, so a control in it is out of VoiceOver's reach. Such a control goes in a `ListItem`.
 - `List` sets no role. On Android, React Native would then name it by the text of its rows that cannot be focused: every `ListItem`, but no `ListButton` or `ListLink`. TalkBack is expected to read that name first, which no device has confirmed. On iOS React Native has no list role.
@@ -107,15 +118,17 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - A `BottomSheetHost` takes the safe areas and margins as `insets` and should reach the bottom of the screen: an open sheet follows the keyboard, which is measured from there.
 - `snapPoints` are the heights a sheet rests at, in percent of its room. Without them it is as tall as its content.
 - A sheet scrolls its own content. A pull down at the top drags the sheet, everything else scrolls. Content may scroll sideways by itself, but not up and down, except for the text of a `multiline` `TextField`.
-- A sheet dragged down asks through `onOpenChange` and rises again when `open` stays `true`.
+- `onOpenChange(open, reason)` says why: `trigger`, `close`, `scrim`, `back` or `drag`. There are no events to cancel, as on the web. A parent refuses a close by leaving `open` at `true`, and a sheet dragged down rises again.
+- `open` is `false` to close. `undefined` makes the overlay uncontrolled, which keeps its last state.
 - `Dialog` always opens over the page, also from a sheet or a `BottomSheetHost`. It is centred between the safe areas and above the keyboard, and scrolls its focused input into sight. When the content does not fit, the body scrolls; a long title and long button labels scroll within a share of their own, so every part stays in reach.
 - `DialogClose` around a button closes the dialog or sheet it is in, also when `allowDismissing` is off.
 - `ConfirmDialog` runs `onOpenChange` first, then `onConfirm` or `onCancel`: the first after its confirm button, the second after every other way of closing it. Neither runs when the parent closes it with `open`.
-- `DynamicModal` is a sheet on compact windows and a dialog from `medium`. It stays open when the window changes, but its children mount anew, so what they must not lose is kept above it.
+- `DynamicModal` is a sheet on compact windows and a dialog from `medium`. It stays open when the window changes, but its trigger and children mount anew, so what they must not lose is kept above it.
 - `<Toaster manager={createToastManager()}>` goes inside the `OverlayHost`, once per manager. The manager works outside React and before the `Toaster` mounts, and `useToastManager()` gives it to the `Toaster`'s children.
 - Three toasts show at most, the newest in front. A press spreads the stack, and another closes it. While a screen reader runs it stays spread: a role for that press would need a text, and would hide the buttons in the toast.
 - `add` with the id of an open toast changes the options it is given, in place, as in Base UI. The toast counts as new: its time starts, its haptic plays and it is announced. Its `onClose` stays, unless that `add` gives another; the old one then never runs. `update` changes only what it is given too, and starts the time again, but does not repeat the haptic.
 - The time of a toast starts once it is among the three that show, and goes on if newer ones push it back. In Base UI it starts with `add`, so a toast could be gone before anyone saw it. It stops while a press has the stack spread, while a finger is on a toast and while the app is in the background.
+- A preset restyles its kind of toast with `tokens`, so an error can have other colours than the rest.
 - An option of a toast beats its preset in `presets`, by its `type`, and a preset beats the `Toaster`. A `timeout` of 0 keeps a toast.
 - A toast is at most a third as tall as the room on the screen, so a spread stack fits. A longer text is cut, and the buttons stay. It is announced in full. The room ends at the keyboard while that is open. Each text keeps a line, so with hardly any room, as in landscape with the keyboard open, a spread stack may still reach past the edge.
 - `modalStack` lists the open overlays, latest last:
@@ -139,11 +152,14 @@ type ModalStack = {
 - **Android's ripple on both platforms**, drawn by us, so pressing looks the same everywhere.
 - **Our own sheet and not `@gorhom/bottom-sheet`**: ours pushes content up instead of covering it, and joins the back preview.
 - **The ripple only watches touches.** Its gesture never activates, so the press stays with React Native's `Pressable` and a scroll can start on a button. It needs a `GestureHandlerRootView` above it.
+- **The showcase is Storybook,** in `example/`, with a story per variant and state. CI builds it into an APK for the maintainer to try, since most of what matters here shows only on a device.
+- **npm releases are staged.** CI hands a version to npm, and the maintainer approves it there, so no workflow or agent can publish alone.
 - Hover is supported for iPad pointers and Android mice, but nothing depends on it. It comes from Gesture Handler, since React Native reports `onHoverIn` only on the web. Unlike the ripple's gesture it activates, so it is told not to cancel React Native's touches.
 
 ## Risks
 
 - Screen readers: without `Modal`, the content behind an overlay is hidden from them by hand, differently on each platform. Only a device shows whether VoiceOver and TalkBack respect it.
+- `autoFocus` in an overlay that is open on the app's first frame may not bring up Android's keyboard, as its content moves into the slot afterwards. No device has confirmed it.
 - Blur on Android needs the blurred content wrapped in `expo-blur`'s `BlurTargetView`. The API of `@uilim/native-ui/blur` has to make that hard to forget.
 
 ## Order

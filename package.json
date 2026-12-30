@@ -35,6 +35,7 @@
   "files": [
     "src",
     "lib",
+    "skills",
     "!**/__tests__",
     "!**/.*"
   ],
@@ -42,6 +43,7 @@
     "access": "public"
   },
   "workspaces": [
+    ".",
     "example"
   ],
   "packageManager": "bun@1.4.2",

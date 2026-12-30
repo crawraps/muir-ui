@@ -37,7 +37,7 @@ export interface Transition {
   duration: number
   /** For effects, such as colour and opacity. */
   curve: Curve
-  /** For movement, which runs on a spring: 0 stops without overshoot, 1 never stops. */
+  /** For movement, which runs on a spring: 0 stops without overshoot, and more swings for longer. It has to stay below 1. */
   bounce: number
 }
 

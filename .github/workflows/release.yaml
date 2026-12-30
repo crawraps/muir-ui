@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    branches: [ main ]
+
+permissions: { contents: read }
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  STORYBOOK_ENABLED: true
+
+jobs:
+  # Opens or updates the release pull request while there are changesets
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      stage: ${{ steps.state.outputs.stage }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      # `stage` is the version to stage, or empty. It is read first, as the next step changes the files
+      - id: state
+        run: |
+          version=$(node -p "require('./package.json').version")
+          changesets=$(find .changeset -name '*.md' ! -name README.md)
+          tag=$(git ls-remote --tags origin "refs/tags/v$version")
+          if [ "$version" != 0.0.0 ] && [ -z "$changesets" ] && [ -z "$tag" ]; then
+            echo "stage=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: changesets/action/version@v2
+
+  # Hands the version to npm, where it waits for the maintainer's approval
+  stage:
+    needs: version
+    if: vars.NPM_STAGING == 'true' && needs.version.outputs.stage != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # `npm stage` came with 11.15
+      - run: npm install --global npm@11
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: npm stage publish
+      # Keeps later pushes from staging it again while it waits
+      - run: |
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+        env:
+          VERSION: ${{ needs.version.outputs.stage }}
