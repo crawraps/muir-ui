@@ -1,6 +1,6 @@
 {
   "name": "@uilim/native-ui",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Material 3 components for React Native, themed entirely by your app",
   "keywords": [
     "react-native",
