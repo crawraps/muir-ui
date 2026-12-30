@@ -114,10 +114,10 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - `DynamicModal` is a sheet on compact windows and a dialog from `medium`. It stays open when the window changes, but its children mount anew, so what they must not lose is kept above it.
 - `<Toaster manager={createToastManager()}>` goes inside the `OverlayHost`, once per manager. The manager works outside React and before the `Toaster` mounts, and `useToastManager()` gives it to the `Toaster`'s children.
 - Three toasts show at most, the newest in front. A press spreads the stack, and another closes it. While a screen reader runs it stays spread: a role for that press would need a text, and would hide the buttons in the toast.
-- `add` with the id of an open toast replaces it in place, options and all. It counts as new: its time starts, its haptic plays and it is announced, while the `onClose` it replaced never runs. `update` changes only what it is given, starts the time again and does not repeat the haptic.
-- Time runs for every toast, also for those beyond the three that show. It stops while a press has the stack spread, while a finger is on a toast and while the app is in the background.
+- `add` with the id of an open toast changes the options it is given, in place, as in Base UI. The toast counts as new: its time starts, its haptic plays and it is announced. Its `onClose` stays, unless that `add` gives another; the old one then never runs. `update` changes only what it is given too, and starts the time again, but does not repeat the haptic.
+- The time of a toast starts once it is among the three that show, and goes on if newer ones push it back. In Base UI it starts with `add`, so a toast could be gone before anyone saw it. It stops while a press has the stack spread, while a finger is on a toast and while the app is in the background.
 - An option of a toast beats its preset in `presets`, by its `type`, and a preset beats the `Toaster`. A `timeout` of 0 keeps a toast.
-- A toast is at most a third as tall as the room on the screen, so a spread stack fits. A longer text is cut, and the buttons stay. It is announced in full. With the keyboard open, a bottom stack rises above it, and long toasts may then reach past the top.
+- A toast is at most a third as tall as the room on the screen, so a spread stack fits. A longer text is cut, and the buttons stay. It is announced in full. The room ends at the keyboard while that is open. Each text keeps a line, so with hardly any room, as in landscape with the keyboard open, a spread stack may still reach past the edge.
 - `modalStack` lists the open overlays, latest last:
 
 ```ts

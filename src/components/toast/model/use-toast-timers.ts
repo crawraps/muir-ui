@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
+import { LIMIT } from '../config/layout'
 import { closeToast, recordOf } from '../lib/create-toast-manager'
 import type { Toast, ToastManager } from './properties'
 
@@ -31,20 +32,25 @@ interface ToastTimersOptions {
   timeoutOf(toast: Toast): number
 }
 
-/** Closes each toast after its time. All of them stop while `paused` or in the background, and go on with what was left. */
+/** Closes each toast after its time, which starts once it is among those that show. All of them stop while `paused` or in the background, and go on with what was left. */
 export function useToastTimers({ manager, toasts, paused, timeoutOf }: ToastTimersOptions): void {
   const timers = useRef(new Map<number, Timer>()).current
   const stopped = useSyncExternalStore(subscribeToApp, isInBackground, isInBackground) || paused
 
   // After every render, as `timeoutOf` may give something else: a timer whose toast and timeout are the same is left alone
   useEffect(() => {
-    const live = new Set(toasts.map(toast => recordOf(toast).key))
+    const started = toasts.filter((toast, index) => {
+      const record = recordOf(toast)
+      if (index < LIMIT) record.shown = true
+      return record.shown
+    })
+    const live = new Set(started.map(toast => recordOf(toast).key))
     for (const [key, timer] of timers) {
       if (live.has(key)) continue
       stop(timer)
       timers.delete(key)
     }
-    for (const toast of toasts) {
+    for (const toast of started) {
       const { key } = recordOf(toast)
       const timeout = timeoutOf(toast)
       let timer = timers.get(key)

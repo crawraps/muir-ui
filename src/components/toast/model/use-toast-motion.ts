@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { type PanGestureActiveEvent, usePanGesture } from 'react-native-gesture-handler'
 import { type SharedValue, useAnimatedReaction, useAnimatedStyle, useSharedValue, type WithSpringConfig, type WithTimingConfig } from 'react-native-reanimated'
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
@@ -18,7 +18,8 @@ interface ToastMotionOptions {
   dismissible: boolean
   /** Runs as a finger starts and stops moving it. */
   onDrag(dragged: boolean): void
-  onSwipeAway(): void
+  /** Returns whether that closed it. */
+  onSwipeAway(): boolean
   /** Runs once it is out of sight. */
   onLeft(): void
 }
@@ -98,6 +99,11 @@ export function useToastMotion({ id, places, inset, placement, leaving, dismissi
     })
   }, [place, gone, move, presence, opacity, drag])
 
+  const swipeAway = useCallback(() => {
+    // `add` may just have made it a new toast, which stays
+    if (!onSwipeAway()) drag.value = springTo(0, feedback)
+  }, [onSwipeAway, drag, feedback])
+
   const start = useSharedValue(0)
   const movedAt = useSharedValue(0)
   const swipe = usePanGesture(
@@ -128,11 +134,11 @@ export function useToastMotion({ id, places, inset, placement, leaving, dismissi
           scheduleOnRN(onDrag, false)
           if (gone.value) return
           const distance = start.value - direction * translationY
-          if (!canceled && isSwipedAway({ distance, velocity: -direction * velocityY, rested: Date.now() - movedAt.value > STILL })) scheduleOnRN(onSwipeAway)
+          if (!canceled && isSwipedAway({ distance, velocity: -direction * velocityY, rested: Date.now() - movedAt.value > STILL })) scheduleOnRN(swipeAway)
           else drag.value = springTo(0, feedback)
         },
       }),
-      [dismissible, direction, feedback, gone, drag, start, movedAt, onDrag, onSwipeAway],
+      [dismissible, direction, feedback, gone, drag, start, movedAt, onDrag, swipeAway],
     ),
   )
 

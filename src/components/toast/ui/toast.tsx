@@ -67,6 +67,15 @@ export function Toast({
   const leave = useCallback(() => onLeft(id), [onLeft, id])
   const { toastStyle, contentStyle, swipe } = useToastMotion({ id, places, inset, placement, leaving, dismissible, onDrag: drag, onSwipeAway: close, onLeft: leave })
 
+  // Without its view, nothing may tell of the end of a touch
+  useEffect(
+    () => () => {
+      onTouch(id, false)
+      onDrag(id, false)
+    },
+    [onTouch, onDrag, id],
+  )
+
   const shown = index < LIMIT && !leaving
   const kind = preset?.haptic
   const text = [toast.title, toast.description].map(textOf).filter(Boolean).join(' ')
@@ -102,8 +111,10 @@ export function Toast({
   const titleStyle = { ...typeStyle(theme, 'title', 'small'), fontSize: bodyStyle.fontSize, lineHeight: bodyStyle.lineHeight }
   const descriptionStyle = typeStyle(theme, 'body', 'small')
 
-  // A long text is cut, the title at half of the room if there is a description
-  const room = maxHeight === undefined ? undefined : Math.max(0, maxHeight - padding * 2)
+  // A long text is cut, the title at half of the room if there is a description. Each keeps a line, however little room there is
+  const least = [title.length > 0 && titleStyle.lineHeight, description.length > 0 && descriptionStyle.lineHeight].filter(height => typeof height === 'number')
+  const leastHeight = least.reduce((sum, height) => sum + height * fontScale, 0) + textGap * Math.max(0, least.length - 1)
+  const room = maxHeight === undefined ? undefined : Math.max(leastHeight, maxHeight - padding * 2)
   const lines = (height: number, lineHeight = 0) => Math.max(1, Math.floor(height / (lineHeight * fontScale)))
   const titleLines = room === undefined ? undefined : lines(description.length > 0 ? room / 2 : room, titleStyle.lineHeight)
   const titleHeight = title.length > 0 ? (titleLines ?? 0) * (titleStyle.lineHeight ?? 0) * fontScale + textGap : 0
@@ -111,6 +122,12 @@ export function Toast({
 
   const reachable = shown && (spread || index === 0)
   const release = () => onTouch(id, false)
+
+  // Two buttons share the gap between them. What that takes from their touch areas, their width gives back
+  const slopY = (TOUCH_SIZE - BUTTON_SIZE) / 2
+  const slopX = Math.min(gap / 2, slopY)
+  const hitSlop = { top: slopY, bottom: slopY, left: slopX, right: slopX }
+  const minWidth = TOUCH_SIZE - slopX * 2
 
   return (
     <GestureDetector gesture={swipe}>
@@ -129,23 +146,24 @@ export function Toast({
               // Android lays it out before it has a size, and then it is as wide as its padding, give or take a pixel
               if (layout.width > padding * 2 + 1) measure(id, layout.height)
             }}
-            style={[styles.content, { gap, padding, maxHeight }, contentStyle]}
+            style={[styles.content, { gap, padding, maxHeight: room === undefined ? undefined : room + padding * 2 }, contentStyle]}
           >
             <View style={[styles.text, { gap: textGap, maxHeight: room }]}>
               {withText(title, [titleStyle, { color: titleColor }], titleLines)}
               {withText(description, [descriptionStyle, { color: descriptionColor }], descriptionLines)}
             </View>
             {action && (
-              <Button hitSlop={(TOUCH_SIZE - BUTTON_SIZE) / 2} onPress={act} style={styles.action} tokens={{ labelColor: actionColor, minHeight: BUTTON_SIZE }} variant='text'>
+              <Button hitSlop={hitSlop} onPress={act} style={[styles.action, { minWidth }]} tokens={{ labelColor: actionColor, minHeight: BUTTON_SIZE }} variant='text'>
                 {action.label}
               </Button>
             )}
             {dismissible && (
               <Button
                 accessibilityLabel={closeLabel}
-                hitSlop={(TOUCH_SIZE - BUTTON_SIZE) / 2}
+                hitSlop={hitSlop}
                 onPress={close}
-                style={styles.close}
+                // Its icon stays as far from the end as in a square button
+                style={[styles.close, { minWidth, marginEnd: (BUTTON_SIZE - minWidth) / 2 }]}
                 tokens={{ labelColor: closeColor, paddingInline: 0, minHeight: BUTTON_SIZE }}
                 variant='text'
               >
@@ -168,5 +186,5 @@ const styles = StyleSheet.create({
   text: { flex: 1, overflow: 'hidden' },
   // The buttons take no height, so a toast of one line is as tall as its text
   action: { flexShrink: 1, maxWidth: '50%', marginVertical: -BUTTON_SIZE / 2 },
-  close: { flexShrink: 0, minWidth: BUTTON_SIZE, marginVertical: -BUTTON_SIZE / 2 },
+  close: { flexShrink: 0, marginVertical: -BUTTON_SIZE / 2 },
 })

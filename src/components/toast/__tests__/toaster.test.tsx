@@ -33,12 +33,20 @@ jest.mock('react-native-gesture-handler', () => {
   }
 })
 
-const mockKeyboard = { height: makeMutable(0), handlers: new Set<KeyboardHandler>() }
+const mockKeyboard = { height: makeMutable(0), handlers: new Set<KeyboardHandler>(), settled: 0, listeners: new Set<() => void>() }
 jest.mock('react-native-keyboard-controller', () => {
-  const { useLayoutEffect } = jest.requireActual<typeof import('react')>('react')
+  const { useLayoutEffect, useSyncExternalStore } = jest.requireActual<typeof import('react')>('react')
   return {
     ...jest.requireActual<object>('react-native-keyboard-controller/jest'),
     useResizeMode: () => undefined,
+    useKeyboardState: <T,>(selector: (state: { height: number }) => T) =>
+      useSyncExternalStore(
+        listener => {
+          mockKeyboard.listeners.add(listener)
+          return () => void mockKeyboard.listeners.delete(listener)
+        },
+        () => selector({ height: mockKeyboard.settled }),
+      ),
     useKeyboardContext: () => ({ reanimated: { height: mockKeyboard.height } }),
     useGenericKeyboardHandler(handler: KeyboardHandler) {
       useLayoutEffect(() => {
@@ -169,6 +177,8 @@ async function swipe(translationY: number, end?: { velocityY?: number; canceled?
 async function keyboard(height: number) {
   await act(() => {
     for (const handler of [...mockKeyboard.handlers]) handler.onMove?.({ height, progress: 1, duration: 250, target: 1 } as never)
+    mockKeyboard.settled = height
+    for (const listener of [...mockKeyboard.listeners]) listener()
   })
   await draw()
 }
@@ -196,6 +206,7 @@ beforeEach(() => {
   mockPans.length = 0
   mockHaptic.mockClear()
   mockKeyboard.height.value = 0
+  mockKeyboard.settled = 0
   announced.mockReset()
   jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockReturnValue(Promise.resolve(false))
   jest.mocked(AccessibilityInfo.addEventListener).mockImplementation(listen(listeners.reader))
@@ -316,6 +327,22 @@ describe('time', () => {
     expect(manager.toasts).toHaveLength(0)
   })
 
+  it('goes on when a touched toast is pushed out of the drawn ones, and comes back', async () => {
+    await show(toaster({ timeout: 0 }))
+    await add('a', { timeout: 5000 })
+    await fireEvent(rootOf('a'), 'touchStart')
+    const ids: string[] = []
+    // The platform may never tell of the touch's end, as its view is gone
+    for (const title of ['b', 'c', 'd', 'e']) ids.push(await run(() => manager.add({ title })))
+    expect(screen.queryByText('a')).toBeNull()
+    await run(() => {
+      for (const id of ids) manager.close(id)
+    })
+    expect(screen.getByText('a')).toBeTruthy()
+    await wait(5000)
+    expect(manager.toasts).toHaveLength(0)
+  })
+
   it('stops while the app is in the background', async () => {
     await show()
     await add('Saved')
@@ -328,7 +355,44 @@ describe('time', () => {
     expect(manager.toasts).toHaveLength(0)
   })
 
-  it('runs for the toasts beyond the third too', async () => {
+  it.each(['in one go', 'before the Toaster mounts'])('a toast that was never shown waits for it: four added %s', async when => {
+    const four = () => {
+      for (const title of ['a', 'b', 'c', 'd']) manager.add({ title, type: 'info' })
+    }
+    const ui = toaster({ presets: { info: { haptic: 'tick' } } })
+    if (when === 'in one go') {
+      await show(ui)
+      await run(four)
+    } else {
+      four()
+      await show(ui)
+    }
+    const heard = () => announced.mock.calls.map(([text]) => text).sort()
+    expect(heard()).toEqual(['b', 'c', 'd'])
+    expect(mockHaptic).toHaveBeenCalledTimes(3)
+    await wait(5000)
+    expect(manager.toasts.map(({ title }) => title)).toEqual(['a'])
+    expect(heard()).toEqual(['a', 'b', 'c', 'd'])
+    expect(mockHaptic).toHaveBeenCalledTimes(4)
+    await wait(4900)
+    expect(manager.toasts).toHaveLength(1)
+    await wait(100)
+    expect(manager.toasts).toHaveLength(0)
+  })
+
+  it('a toast that add makes new while it is pushed back waits too', async () => {
+    await show(toaster({ timeout: 0 }))
+    await add('a', { id: 'a', timeout: 1000 })
+    for (const title of ['b', 'c', 'd']) await run(() => manager.add({ id: title, title }))
+    await run(() => manager.add({ id: 'a', title: 'new' }))
+    await wait(9000)
+    expect(manager.toasts).toHaveLength(4)
+    await run(() => manager.close('d'))
+    await wait(1000)
+    expect(manager.toasts.map(({ id }) => id)).toEqual(['c', 'b'])
+  })
+
+  it('goes on for one that was shown and is pushed back', async () => {
     await show()
     for (const title of ['a', 'b', 'c', 'd', 'e', 'f']) await run(() => manager.add({ title, timeout: title === 'a' ? 1000 : 0 }))
     expect(screen.queryByText('a')).toBeNull()
@@ -460,6 +524,7 @@ describe('haptic', () => {
     await add('Saved', { id: 'a', type: 'info' })
     await run(() => manager.add({ id: 'a', type: 'done' }))
     expect(mockHaptic.mock.calls).toEqual([['select'], ['reject']])
+    expect(announced.mock.calls.map(([text]) => text)).toEqual(['Saved', 'Saved'])
   })
 
   it('does not play without one', async () => {
@@ -513,6 +578,29 @@ describe('buttons', () => {
     expect(manager.toasts.map(({ title }) => title)).toEqual(['new'])
   })
 
+  it('an action that adds its toast again keeps it, and one that updates it closes it', async () => {
+    const onClose = jest.fn()
+    const onPress = jest.fn<() => void>().mockImplementationOnce(() => void manager.add({ id: 'a', title: 'Trying again' }))
+    onPress.mockImplementationOnce(() => manager.update('a', { title: 'Updated' }))
+    await show()
+    await add('Failed', { id: 'a', onClose, action: { label: 'Retry', onPress } })
+    const button = screen.getByRole('button', { name: 'Retry' })
+    await act(async () => {
+      // The second is meant for the toast that was replaced
+      button.props.onClick()
+      button.props.onClick()
+    })
+    await draw()
+    expect(onPress).toHaveBeenCalledTimes(1)
+    expect(manager.toasts.map(({ title }) => title)).toEqual(['Trying again'])
+    expect(onClose).not.toHaveBeenCalled()
+
+    await pressButton('Retry')
+    expect(onPress).toHaveBeenCalledTimes(2)
+    expect(manager.toasts).toHaveLength(0)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('the close button is named by closeLabel, and closes the toast', async () => {
     const onClose = jest.fn()
     const { rerender } = await show(toaster({ closeLabel: 'Shut' }))
@@ -538,11 +626,22 @@ describe('buttons', () => {
   it('both have 48 to touch, and take no height from a toast of one line', async () => {
     await show()
     await add('Deleted', { action: { label: 'Undo', onPress: () => undefined } })
+    const { gap, padding } = animated(contentOf('Deleted'))
+    let between = 0
     for (const button of screen.getAllByRole('button')) {
-      const { minHeight, marginVertical } = StyleSheet.flatten(button.props.style)
-      expect(minHeight + button.props.hitSlop * 2).toBeGreaterThanOrEqual(48)
+      const { minHeight, minWidth, marginVertical, marginEnd = 0 } = StyleSheet.flatten(button.props.style)
+      const { top, bottom, left, right } = button.props.hitSlop
+      expect(minHeight + top + bottom).toBeGreaterThanOrEqual(48)
+      expect(minWidth + left + right).toBeGreaterThanOrEqual(48)
       expect(minHeight + marginVertical * 2).toBeLessThanOrEqual(20)
+      // The same on both sides, so that it holds in RTL too
+      expect(left).toBe(right)
+      between += left
+      // Android cuts what reaches out of the toast
+      expect(right - marginEnd).toBeLessThanOrEqual(padding)
+      expect(48).toBeLessThanOrEqual(20 + padding * 2)
     }
+    expect(between).toBeLessThanOrEqual(gap)
   })
 
   it('the toast itself is no element that hides them from screen readers', async () => {
@@ -799,6 +898,19 @@ describe('swipe', () => {
     expect(placeOf('Saved').y).toBe(compact)
   })
 
+  it('one let go just as add makes the toast new leaves that at its place', async () => {
+    await show()
+    const id = await add('Saved')
+    await swipeTo(-50)
+    const held = pan()
+    await run(() => {
+      manager.add({ id, title: 'new' })
+      held.onDeactivate({ translationY: -50, velocityY: 0, canceled: false } as never)
+    })
+    expect(manager.toasts).toHaveLength(1)
+    expect(placeOf('new').y).toBe(compact)
+  })
+
   it('a toast closed under the finger leaves from where it is', async () => {
     await show(toaster({ timeout: 0 }, 'full'))
     const id = await add('Saved')
@@ -843,6 +955,26 @@ describe('position', () => {
     expect(placeOf('Saved').y).toBe(-300 - compact)
     await keyboard(0)
     expect(placeOf('Saved').y).toBe(-30 - compact)
+  })
+
+  it('a spread stack of long toasts fits above the keyboard too', async () => {
+    await show(inset({ placement: 'bottom', timeout: 0 }))
+    await add('Saved')
+    await layout(roomOf('Saved'), 800)
+    await keyboard(300)
+    const height = () => animated(contentOf('Saved')).maxHeight
+    expect(height() * 3 + 8 * 2 + 300 + 40 + compact * 2).toBeLessThanOrEqual(800)
+    // Less than the safe area below, which it has in it
+    await keyboard(20)
+    expect(height() * 3 + 8 * 2 + 30 + 40 + compact * 2).toBe(800)
+  })
+
+  it('leaves each text a line where there is hardly any room', async () => {
+    await show(inset({ placement: 'bottom' }))
+    await add('Title', { description: 'Text' })
+    await layout(roomOf('Title'), 360)
+    await keyboard(250)
+    expect(animated(contentOf('Title')).maxHeight).toBe(16 * 2 + 20 + 4 + 16)
   })
 
   it('lets touches beside a toast through, and hides nothing', async () => {

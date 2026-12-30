@@ -1,8 +1,10 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { type SharedValue, useDerivedValue, useSharedValue } from 'react-native-reanimated'
 import { useTheme } from '../../../theming'
 import { LIMIT } from '../config/layout'
+import { recordOf } from '../lib/create-toast-manager'
 import { stackToasts } from '../lib/stack-toasts'
+import type { Toast } from './properties'
 import type { DrawnToast } from './use-drawn-toasts'
 
 export interface ToastPlace {
@@ -19,8 +21,16 @@ export interface ToastPlace {
 
 export type ToastPlaces = SharedValue<Record<number, ToastPlace>>
 
+interface ToastStackOptions {
+  /** Those that are drawn. */
+  items: readonly DrawnToast[]
+  /** Those that are open, drawn or not. */
+  toasts: readonly Toast[]
+  spread: boolean
+}
+
 /** The place of each toast that is not leaving, by its key. One that was not measured yet has none, and the others make no room for it. */
-export function useToastStack(items: readonly DrawnToast[], spread: boolean) {
+export function useToastStack({ items, toasts, spread }: ToastStackOptions) {
   const { xs: gap } = useTheme().theme.spacing
   const sizes = useRef<Record<number, number>>({})
   const heights = useSharedValue<Record<number, number>>({})
@@ -37,15 +47,24 @@ export function useToastStack(items: readonly DrawnToast[], spread: boolean) {
     )
   })
 
-  /** Takes the height of a toast's content, or forgets it. Not on unmount: `Activity` runs that too as it hides a screen, and no layout follows. */
+  /** Takes the height of a toast's content. */
   const measure = useCallback(
-    (key: number, height: number | undefined) => {
-      const { [key]: _, ...others } = sizes.current
-      sizes.current = height === undefined ? others : { ...others, [key]: height }
+    (key: number, height: number) => {
+      sizes.current = { ...sizes.current, [key]: height }
       heights.value = sizes.current
     },
     [heights],
   )
+
+  // Not as a toast unmounts: `Activity` runs that too as it hides a screen, and no layout follows
+  useEffect(() => {
+    const kept = new Set([...items.map(({ key }) => key), ...toasts.map(toast => recordOf(toast).key)])
+    const measured = Object.entries(sizes.current)
+    const left = measured.filter(([key]) => kept.has(Number(key)))
+    if (left.length === measured.length) return
+    sizes.current = Object.fromEntries(left)
+    heights.value = sizes.current
+  }, [items, toasts, heights])
 
   return { places, measure }
 }

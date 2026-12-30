@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals'
 import type { ToastManager } from '../../model/properties'
-import { createToastManager } from '../create-toast-manager'
+import { createToastManager, isLive, recordOf } from '../create-toast-manager'
 
 const titles = ({ toasts }: ToastManager) => toasts.map(({ title }) => title)
 
@@ -24,19 +24,41 @@ describe('add', () => {
     expect(next.some(id => taken.includes(id))).toBe(false)
   })
 
-  it('replaces a toast with the same id in place, and forgets its options', () => {
+  it('merges the given options over an open toast with the same id, in place', () => {
+    const manager = createToastManager()
+    const onClose = jest.fn()
+    manager.add({ id: 'a', title: 'a', description: 'old', onClose })
+    manager.add({ id: 'b', title: 'b' })
+    expect(manager.add({ id: 'a', title: 'new', description: undefined, onClose: undefined })).toBe('a')
+
+    expect(titles(manager)).toEqual(['b', 'new'])
+    expect(manager.toasts[1]!.description).toBe('old')
+    expect(onClose).not.toHaveBeenCalled()
+    manager.close('a')
+    manager.close('a')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('a given onClose takes the place of the old one, which never runs', () => {
     const manager = createToastManager()
     const onClose = jest.fn()
     const next = jest.fn()
-    manager.add({ id: 'a', title: 'a', description: 'old', onClose })
-    manager.add({ id: 'b', title: 'b' })
-    expect(manager.add({ id: 'a', title: 'new', onClose: next })).toBe('a')
-
-    expect(titles(manager)).toEqual(['b', 'new'])
-    expect(manager.toasts[1]!.description).toBeUndefined()
+    manager.add({ id: 'a', onClose })
+    manager.add({ id: 'a', onClose: next })
     manager.close('a')
     expect(onClose).not.toHaveBeenCalled()
     expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  it('makes an open toast a new one in the same place, while update keeps it', () => {
+    const manager = createToastManager()
+    manager.add({ id: 'a' })
+    const [first] = manager.toasts
+    manager.update('a', { title: 'updated' })
+    expect(isLive(manager, first!)).toBe(true)
+    manager.add({ id: 'a' })
+    expect(isLive(manager, first!)).toBe(false)
+    expect(recordOf(manager.toasts[0]!).key).toBe(recordOf(first!).key)
   })
 })
 

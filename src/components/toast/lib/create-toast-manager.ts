@@ -1,9 +1,11 @@
 import type { Toast, ToastManager, ToastOptions } from '../model/properties'
 
-/** What there is to know about a toast apart from its options. It outlives updates, and the Toaster. */
+/** What there is to know about a toast apart from its options. It outlives updates, and the Toaster; `add` makes a new one. */
 interface ToastRecord {
-  /** Tells it from every other toast, also from a later one with the same id. Newer toasts have higher ones. */
+  /** Its place among the toasts: newer ones have higher keys. One that `add` makes new keeps it, while one added after it closed gets another. */
   readonly key: number
+  /** Whether it was ever among those that show, which starts its time. */
+  shown: boolean
   /** Whether its haptic was played. */
   played: boolean
   /** The text that screen readers were last given. */
@@ -13,12 +15,14 @@ interface ToastRecord {
 const records = new WeakMap<Toast, ToastRecord>()
 let keys = 0
 
+const newRecord = (key: number): ToastRecord => ({ key, shown: false, played: false, announced: '' })
+
 /** The record of a toast from a manager's `toasts`. */
 export function recordOf(toast: Toast): ToastRecord {
   let record = records.get(toast)
   if (!record) {
     keys += 1
-    record = { key: keys, played: false, announced: '' }
+    record = newRecord(keys)
     records.set(toast, record)
   }
   return record
@@ -35,6 +39,12 @@ function callAll(functions: Iterable<(() => void) | undefined>) {
     }
   }
   if (errors.length > 0) throw errors[0]
+}
+
+/** The toast with the options that are given. */
+function merge(toast: Toast, options: Partial<ToastOptions>): Toast {
+  const given = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined))
+  return { ...toast, ...given, id: toast.id }
 }
 
 /** Holds toasts for a `Toaster` to show. It works outside React too, and before the `Toaster` mounts: that shows them once it does. */
@@ -65,22 +75,23 @@ export function createToastManager(): ToastManager {
       return toasts
     },
     add(options: ToastOptions) {
-      const toast = { ...options, id: options.id ?? freeId() }
-      const old = find(toast.id)
+      const id = options.id ?? freeId()
+      const old = find(id)
       if (old) {
-        records.set(toast, { key: recordOf(old).key, played: false, announced: '' })
+        const toast = merge(old, options)
+        records.set(toast, newRecord(recordOf(old).key))
         replace(old, toast)
       } else {
+        const toast = { ...options, id }
         recordOf(toast)
         change([toast, ...toasts])
       }
-      return toast.id
+      return id
     },
     update(id, options) {
       const old = find(id)
       if (!old) return
-      const given = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined))
-      const toast = { ...old, ...given, id }
+      const toast = merge(old, options)
       records.set(toast, recordOf(old))
       replace(old, toast)
     },
@@ -101,11 +112,14 @@ export function createToastManager(): ToastManager {
   }
 }
 
-/** Closes this very toast, and not a later one with its id. */
-export function closeToast(manager: ToastManager, toast: Toast): void {
-  if (isLive(manager, toast)) manager.close(toast.id)
+/** Closes this very toast, and not one that `add` made of it or a later one with its id. Returns whether it was open. */
+export function closeToast(manager: ToastManager, toast: Toast): boolean {
+  const live = isLive(manager, toast)
+  if (live) manager.close(toast.id)
+  return live
 }
 
+/** Whether the toast is open, updated or not. */
 export function isLive({ toasts }: ToastManager, toast: Toast): boolean {
-  return toasts.some(other => recordOf(other).key === recordOf(toast).key)
+  return toasts.some(other => recordOf(other) === recordOf(toast))
 }

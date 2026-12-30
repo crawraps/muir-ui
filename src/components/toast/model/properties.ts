@@ -14,7 +14,7 @@ export interface ToastTokens {
   actionColor: string
   /** Corner radius. */
   shape: number
-  /** Space around the content. */
+  /** Space around the content. With less than 14, a toast of one line is less than 48 tall, and so is what answers a touch for its buttons. */
   padding: number
 }
 
@@ -31,11 +31,11 @@ export interface ToastOptions {
   timeout?: number
   /** With `high`, iOS reads it out at once instead of after what it is reading. Defaults to its preset's, then `low`. */
   priority?: 'low' | 'high'
-  /** A button. It runs `onPress` and closes the toast, whatever `onPress` did to it: a toast that is to follow gets another id. */
+  /** A button. It runs `onPress` and closes the toast, unless `onPress` used `add` with its id, which makes it a new one. */
   action?: { label: string; onPress(): void }
   /**
-   * Runs once, after the toast is closed: by its time, a button, a swipe or `close`. It does not run when `add` replaces
-   * the toast with another of the same id: from then on the new one's counts.
+   * Runs once, after the toast is closed: by its time, a button, a swipe or `close`. `add` with the id of the open toast
+   * does not close it, so this stays, or never runs if that `add` gives another.
    */
   onClose?(): void
 }
@@ -44,8 +44,8 @@ export type Toast = ToastOptions & { id: string }
 
 export interface ToastManager {
   /**
-   * Shows a toast and returns its id. One with the id of a toast that is open replaces it in place, options and all, and
-   * counts as new: its time starts, its haptic plays and it is announced.
+   * Shows a toast and returns its id. With the id of an open toast it changes the given options of that one, in place, as
+   * `update` does, but the toast counts as new: its haptic plays again, and it is announced again.
    */
   add(options: ToastOptions): string
   /** Changes the given options of an open toast and starts its time again. Options that are `undefined` stay as they are; `null` empties a text. */
@@ -82,9 +82,9 @@ export interface ToasterProps {
   /** What toasts of each `type` share. */
   presets?: Record<string, ToastPreset>
   /**
-   * How long toasts stay, in milliseconds; 0 keeps them. Defaults to 5000. The time also runs for toasts beyond the three
-   * that show. It stops for all while a press has the stack spread, while a finger is on a toast and while the app is in
-   * the background.
+   * How long toasts stay, in milliseconds; 0 keeps them. Defaults to 5000. The time of each starts once it is among the
+   * three that show, and goes on if newer ones push it back. It stops for all while a press has the stack spread, while a
+   * finger is on a toast and while the app is in the background.
    */
   timeout?: number
   /** Whether the close button and a swipe close toasts. Defaults to `true`. */

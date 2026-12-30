@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { useKeyboardState } from 'react-native-keyboard-controller'
 import { useDerivedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CornersReset } from '../../../shared/corners'
@@ -27,6 +28,8 @@ export function Toaster({ manager, placement = 'top', closeLabel, presets, timeo
   const compact = isCompactWindow(useWindowClass())
   const { top, bottom, left, right } = useSafeAreaInsets()
   const keyboard = useKeyboardHeight()
+  // Changes as it opens, resizes or has closed, not with every frame
+  const settledKeyboard = useKeyboardState(state => state.height)
   const [height, setHeight] = useState(0)
 
   const { toasts, items, forget } = useDrawnToasts(manager)
@@ -36,15 +39,7 @@ export function Toaster({ manager, placement = 'top', closeLabel, presets, timeo
   const [pressed, setPressed] = useState(false)
   const stacked = toasts.length > 1
   if (pressed && !stacked) setPressed(false)
-  const { places, measure } = useToastStack(items, screenReader || pressed)
-
-  const leave = useCallback(
-    (key: number) => {
-      forget(key)
-      measure(key, undefined)
-    },
-    [forget, measure],
-  )
+  const { places, measure } = useToastStack({ items, toasts, spread: screenReader || pressed })
 
   const [touched, onTouch] = useHeld()
   const [dragged, onDrag] = useHeld()
@@ -58,7 +53,7 @@ export function Toaster({ manager, placement = 'top', closeLabel, presets, timeo
   // The keyboard's height counts from the bottom of the screen, so the safe area is a part of it
   const inset = useDerivedValue(() => (placement === 'top' ? top : Math.max(bottom, keyboard.value)) + margin)
   // So that a spread stack of long toasts fits on the screen
-  const maxHeight = height > 0 ? Math.max(0, height - top - bottom - margin * 2 - theme.spacing.xs * (LIMIT - 1)) / LIMIT : undefined
+  const maxHeight = height > 0 ? Math.max(0, height - top - Math.max(bottom, settledKeyboard) - margin * 2 - theme.spacing.xs * (LIMIT - 1)) / LIMIT : undefined
 
   return (
     <ToastManagerContext value={manager}>
@@ -80,7 +75,7 @@ export function Toaster({ manager, placement = 'top', closeLabel, presets, timeo
                     maxHeight={maxHeight}
                     measure={measure}
                     onDrag={onDrag}
-                    onLeft={leave}
+                    onLeft={forget}
                     onPress={stacked && !screenReader ? () => setPressed(!pressed) : undefined}
                     onTouch={onTouch}
                     placement={placement}
