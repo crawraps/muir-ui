@@ -1,6 +1,7 @@
-import { Fragment } from 'react'
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { joinText, textOf } from '../../../shared/children'
 import { alpha } from '../../../shared/color'
 import { CornersReset, useCorners, useGroupShare } from '../../../shared/corners'
@@ -12,6 +13,9 @@ import { useButtonTokens } from '../config/tokens'
 import { LabelColorContext } from '../model/label-color'
 import type { ButtonProps } from '../model/properties'
 
+/** What a finger needs, as Material has it. */
+const TOUCH_HEIGHT = 48
+
 /** Runs an action. While it is `pending`, a spinner slides in where the label was. */
 export function Button({
   variant = 'outlined',
@@ -21,6 +25,7 @@ export function Button({
   tokens,
   accessibilityLabel,
   accessibilityState,
+  hitSlop,
   style,
   children,
   ...props
@@ -29,11 +34,32 @@ export function Button({
   const { containerColor, labelColor, outlineColor, outlineWidth, shape, paddingInline, minHeight, disabledOpacity, ...stateLayer } = useButtonTokens(tokens, variant)
   const corners = useCorners(shape)
   const share = useGroupShare()
+  // The same object between renders, or the ripple's gesture is made anew
+  const touchArea = useMemo(() => {
+    const rest = (TOUCH_HEIGHT - minHeight) / 2
+    return rest > 0 ? { top: rest, bottom: rest } : undefined
+  }, [minHeight])
+
+  // A spinner is many views, so it is there only while it is seen
+  const [shown, setShown] = useState(pending)
+  if (pending && !shown) setShown(true)
+  const latest = useRef(pending)
+  useLayoutEffect(() => {
+    latest.current = pending
+  }, [pending])
+  const hide = useCallback(() => {
+    // It may be pending again by the time this arrives
+    if (!latest.current) setShown(false)
+  }, [])
 
   const spatial = useSpatial('standard', 'default', 'feedback')
   const effects = useEffects('standard', 'default', 'feedback')
   const slide = useDerivedValue(() => springTo(pending ? 1 : 0, spatial))
-  const fade = useDerivedValue(() => timingTo(pending ? 1 : 0, effects))
+  const fade = useDerivedValue(() =>
+    timingTo(pending ? 1 : 0, effects, finished => {
+      if (finished && shown && !pending) scheduleOnRN(hide)
+    }),
+  )
   const labelStyle = useAnimatedStyle(() => ({ opacity: 1 - fade.value, transform: [{ translateY: `${-100 * slide.value}%` }] }))
   const indicatorStyle = useAnimatedStyle(() => ({ opacity: fade.value, transform: [{ translateY: `${100 * (1 - slide.value)}%` }] }))
 
@@ -48,6 +74,7 @@ export function Button({
       {...stateLayer}
       accessibilityState={{ ...accessibilityState, busy: pending }}
       disabled={disabled || pending}
+      hitSlop={hitSlop === undefined ? touchArea : hitSlop}
       style={[
         {
           minHeight,
@@ -71,16 +98,17 @@ export function Button({
               ))}
             </Animated.View>
             <Animated.View aria-hidden style={[styles.indicator, indicatorStyle]}>
-              {spinner ?? (
-                <Spinner
-                  paused={!pending}
-                  tokens={{
-                    activeColor: variant === 'filled' || variant === 'tonal' ? labelColor : theme.palette.primary,
-                    color: alpha(labelColor, 0.16),
-                    size: textStyle.lineHeight,
-                  }}
-                />
-              )}
+              {shown &&
+                (spinner ?? (
+                  <Spinner
+                    paused={!pending}
+                    tokens={{
+                      activeColor: variant === 'filled' || variant === 'tonal' ? labelColor : theme.palette.primary,
+                      color: alpha(labelColor, 0.16),
+                      size: textStyle.lineHeight,
+                    }}
+                  />
+                ))}
             </Animated.View>
           </LabelColorContext>
         </CornersReset>

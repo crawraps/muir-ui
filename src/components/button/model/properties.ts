@@ -35,8 +35,10 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children' |
   pending?: boolean
   /** Fades the button and ignores presses. */
   disabled?: boolean
-  /** Shown while pending, in place of the default `Spinner`. It stays mounted behind the label, so pass it `paused` while the button is not pending. */
+  /** Shown while pending, in place of the default `Spinner`. It mounts when the button starts pending and stays until it has faded out. Pass it `paused` while the button is not pending, to hold it still as it fades. */
   spinner?: ReactNode
+  /** How far around the button a touch still counts. By default a button below 48 in height answers touches in 48. On Android not outside its parent. */
+  hitSlop?: PressableProps['hitSlop']
   /** Restyles this button only. */
   tokens?: Partial<ButtonTokens>
   /** For layout, such as margin and width. */

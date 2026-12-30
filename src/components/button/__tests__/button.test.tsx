@@ -1,9 +1,9 @@
-import { describe, expect, it, jest } from '@jest/globals'
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { createElement, createRef, Fragment, type ReactNode } from 'react'
 import { Text, View, type ViewInstance } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { Button, type ButtonTokens, type ButtonVariant, defaultTheme, Group, ThemeProvider, useCorners, useLabelColor } from '../../../index'
+import { Button, type ButtonTokens, type ButtonVariant, defaultTheme, Group, type MotionStrength, ThemeProvider, useCorners, useLabelColor } from '../../../index'
 
 const { palette } = defaultTheme
 
@@ -230,6 +230,26 @@ describe('Button', () => {
     expect(screen.queryByRole('progressbar', { includeHiddenElements: true })).toBeNull()
   })
 
+  it.each<[string, Partial<ButtonTokens> | undefined, object | undefined]>([
+    ['44 high', undefined, { top: 2, bottom: 2 }],
+    ['a small one', { minHeight: 32 }, { top: 8, bottom: 8 }],
+    ['48 high', { minHeight: 48 }, undefined],
+    ['a tall one', { minHeight: 64 }, undefined],
+  ])('has 48 to touch: %s', async (_, tokens, hitSlop) => {
+    const { rerender } = await render(<Button tokens={tokens}>Save</Button>, { wrapper })
+    const slop = screen.getByRole('button').props.hitSlop
+    expect(slop).toEqual(hitSlop)
+
+    // The ripple's gesture is made anew with another object
+    await rerender(<Button tokens={tokens}>Saved</Button>)
+    expect(screen.getByRole('button').props.hitSlop).toBe(slop)
+  })
+
+  it.each([0, 10, { top: 1 }])('takes a touch area of its own: %j', async hitSlop => {
+    await render(<Button hitSlop={hitSlop}>Save</Button>, { wrapper })
+    expect(screen.getByRole('button').props.hitSlop).toEqual(hitSlop)
+  })
+
   it('passes style, testID and ref to its root', async () => {
     const ref = createRef<ViewInstance>()
     await render(
@@ -241,5 +261,87 @@ describe('Button', () => {
 
     expect(screen.getByTestId('button')).toHaveStyle({ margin: 5, minHeight: 44 })
     expect(ref.current).toBeTruthy()
+  })
+})
+
+describe('the spinner', () => {
+  beforeEach(() => {
+    jest.useFakeTimers()
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  const spinners = () => screen.queryAllByTestId('spinner', { includeHiddenElements: true })
+  const button = (pending: boolean, motion: MotionStrength = 'full') => (
+    <GestureHandlerRootView>
+      <ThemeProvider defaultMotionStrength={motion}>
+        <Button pending={pending} spinner={<View testID='spinner' />}>
+          Save
+        </Button>
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  )
+  async function wait(time: number) {
+    for (const step of [time, 1, 1, 1]) {
+      await act(async () => {
+        jest.advanceTimersByTime(step)
+        ;(globalThis as unknown as { __mapperRun?(): void }).__mapperRun?.()
+      })
+    }
+  }
+
+  it('is not there in a button that was never pending', async () => {
+    await render(<Button>Save</Button>, { wrapper })
+    await wait(1000)
+    expect(screen.queryByRole('progressbar', { includeHiddenElements: true })).toBeNull()
+
+    await render(<Button pending>Save</Button>, { wrapper })
+    expect(screen.getByRole('progressbar', { includeHiddenElements: true })).toBeTruthy()
+  })
+
+  it('stays until it has faded out', async () => {
+    const { rerender } = await render(button(false))
+    await wait(1000)
+    expect(spinners()).toHaveLength(0)
+
+    await rerender(button(true))
+    expect(spinners()).toHaveLength(1)
+    await wait(1000)
+    expect(spinners()).toHaveLength(1)
+
+    await rerender(button(false))
+    await wait(30)
+    expect(spinners()).toHaveLength(1)
+    await wait(1000)
+    expect(spinners()).toHaveLength(0)
+  })
+
+  it('follows quick changes', async () => {
+    const { rerender } = await render(button(true))
+    await wait(1000)
+    for (const pending of [false, true, false, true]) {
+      await rerender(button(pending))
+      await wait(30)
+      expect(spinners()).toHaveLength(1)
+    }
+    await wait(1000)
+    expect(spinners()).toHaveLength(1)
+
+    await rerender(button(false))
+    await wait(1000)
+    expect(spinners()).toHaveLength(0)
+  })
+
+  it.each<MotionStrength>(['reduced', 'none'])('comes and goes with %s motion', async motion => {
+    const { rerender } = await render(button(true, motion))
+    await wait(1000)
+    expect(spinners()).toHaveLength(1)
+    await rerender(button(false, motion))
+    await wait(1000)
+    expect(spinners()).toHaveLength(0)
+    await rerender(button(true, motion))
+    await wait(1000)
+    expect(spinners()).toHaveLength(1)
   })
 })
