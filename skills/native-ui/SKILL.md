@@ -5,7 +5,7 @@ description: '@uilim/native-ui components and theme in a React Native app. Use w
 
 # Building with @uilim/native-ui
 
-This file ships with the installed version. For the exact props and defaults, read the doc comments in the package's `src/components/<name>/model/properties.ts` and `config/tokens.ts`. What `src/index.ts` exports is all there is; import from `@uilim/native-ui` only.
+This file ships with the installed version. For the exact props and defaults, read the doc comments in the package's `src/components/<name>/model/properties.ts`, with the token defaults beside it in `config/tokens.ts`. The props that sheets and dialogs share are in `src/shared/overlay/model/properties.ts`, and the theme's types in `src/theming/model/types.ts`. `DynamicModal` has no tokens of its own: it takes those of the dialog and the sheet. What `src/index.ts` exports is all there is; import from `@uilim/native-ui` only.
 
 ## Setup
 
@@ -14,11 +14,21 @@ Check this before the first component; the package's README has the install step
 ```tsx
 <SafeAreaProvider>
   <ThemeProvider themes={themes} storage={storage} haptics={haptics}>
-    <OverlayHost closeLabel='Close'>{app}</OverlayHost>
+    <OverlayHost closeLabel='Close'>
+      <Page>{app}</Page>
+    </OverlayHost>
   </ThemeProvider>
 </SafeAreaProvider>
 ```
 
+```tsx
+function Page({ children }: { children: ReactNode }) {
+  const { theme } = useTheme()
+  return <View style={{ flex: 1, backgroundColor: theme.palette.background }}>{children}</View>
+}
+```
+
+- The library does not paint the page. `Page` does, from inside `ThemeProvider`. A navigator draws its screens over it, so there set the same colour on the screens, such as with `contentStyle` in the `screenOptions` of a native stack.
 - Expo Router brings the `SafeAreaProvider`. `OverlayHost` brings `GestureHandlerRootView` and `KeyboardProvider`.
 - Anything pressable needs `OverlayHost` above it, or a `GestureHandlerRootView` where there is none, such as in a test screen.
 - Without Expo, `react-native-worklets/plugin` is the last Babel plugin.
@@ -110,14 +120,61 @@ Each works with a `trigger`, with `open` and `onOpenChange`, or both.
 
 - **Close with `open={false}`.** `undefined` makes it uncontrolled, and it stays as it was. Write `open={item != null}`.
 - **Close from inside with `DialogClose`** around a button. The button's `onPress` runs first. It works in sheets too, and with `allowDismissing={false}`.
-- **Refuse a close** by leaving `open` at `true`. The reason comes second: `trigger`, `close`, `scrim`, `back` or `drag`.
+- **Refuse a close** by leaving `open` at `true`. To guard changes, ask on every close, whatever the reason:
 
 ```tsx
-onOpenChange={(next, reason) => {
-  if (!next && reason !== 'close' && dirty) setAsking(true)
-  else setOpen(next)
-}}
+function Rename({ saved, onSave }: { saved: string; onSave(name: string): void }) {
+  const [open, setOpen] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [name, setName] = useState(saved)
+  const dirty = name !== saved
+
+  function change(next: boolean) {
+    if (!next && dirty) setAsking(true)
+    else setOpen(next)
+  }
+  function save() {
+    onSave(name)
+    setOpen(false)
+  }
+  function discard() {
+    setName(saved)
+    setOpen(false)
+  }
+
+  return (
+    <>
+      <BottomSheet label='Rename' open={open} onOpenChange={change} trigger={<Button>Rename</Button>}>
+        <TextField label='Name' value={name} onValueChange={setName} />
+        <Button variant='filled' onPress={save}>Save</Button>
+      </BottomSheet>
+      <ConfirmDialog
+        label='Discard the changes?'
+        confirmLabel='Discard'
+        cancelLabel='Keep editing'
+        open={asking}
+        onOpenChange={setAsking}
+        onConfirm={discard}
+      />
+    </>
+  )
+}
 ```
+
+`save` and `discard` call `setOpen(false)`, which closes without asking `onOpenChange`. Keep such a Save button out of `DialogClose`: that asks in the same press, while `dirty` is still `true`.
+
+`onOpenChange` gets the reason second:
+
+| Reason | From |
+| --- | --- |
+| `trigger` | A press on the `trigger`, which opens |
+| `close` | Any button: the dialog's X, a press on the sheet's handle, `DialogClose`, both buttons of a `ConfirmDialog` |
+| `scrim` | A press beside the overlay |
+| `back` | Android's back, or `modalStack` |
+| `drag` | The sheet dragged down |
+
+So `close` does not mean that the person saved.
+
 
 - `label` is a dialog's title. A sheet uses it only for screen readers, so draw a title yourself if it needs one.
 - A sheet scrolls its content. Put no vertical `ScrollView` or `FlatList` in it; sideways ones are fine. For text of several lines use `TextField`, not a bare `TextInput`.
@@ -141,7 +198,9 @@ In a host, a sheet pushes the content up. Without one, it covers the page. Put t
 
 ## Back
 
-Android's back closes the newest overlay by itself. If the navigator handles back, set `<OverlayHost back='external'>` and let it ask `modalStack` before it navigates:
+Android's back closes the newest overlay by itself, also beside Expo Router and React Navigation: leave `back` at its default there.
+
+Set `<OverlayHost back='external'>` only for a navigator that reads `modalStack` itself, as `@uilim/navigation` does. Without that wiring, back ignores the open overlay: it leaves the screen or the app under it, and `allowDismissing` and `onBack` have no say. The wiring asks `modalStack` before it navigates:
 
 ```tsx
 function onBack(): boolean {
@@ -181,11 +240,11 @@ toasts.add({ type: 'error', title: 'Not saved', action: { label: 'Try again', on
 ```
 
 - An option of the toast beats its preset, chosen by `type`, which beats the `Toaster`.
-- `timeout` is 5000 by default, and 0 keeps the toast. The time starts once the toast is among the three that show. It stops while the stack is spread, while a finger is on a toast and while the app is in the background.
-- `update(id, options)` changes a toast quietly, for progress. `add` with the same `id` makes it count as new: the haptic and the announcement repeat. Both start the time again and keep what you leave out. `null` empties a text; an action cannot be removed, so close the toast and add another.
+- `timeout` is 5000 by default, and 0 keeps the toast. The time starts once the toast is among the three that show. It stops while a press has the stack spread, while a finger is on a toast and while the app is in the background.
+- `update(id, options)` changes a toast in place. It does not repeat the haptic, but screen readers announce the text each time it changes. For progress, keep `title` and `description` the same, and update them once at the end. `add` with the same `id` makes the toast count as new: the haptic and the announcement repeat, also with the same text. Both start the time again and keep what you leave out. `null` empties a text; an action cannot be removed, so close the toast and add another.
 - A component as `title` or `description` brings its own `Text`, and screen readers do not announce it.
 - `priority: 'high'` interrupts VoiceOver. It does nothing on Android.
 
 ## What the app brings
 
-Texts, icons, fonts, light colours, navigation, form state and validation, storage for the theme's settings (synchronous, such as MMKV), and the function that plays haptics. If a component is missing, build it in the app from `createStyles`, `useCorners` and theme values, with Reanimated and Gesture Handler for motion.
+The page's background, texts, icons, fonts, light colours, navigation, form state and validation, storage for the theme's settings (synchronous, such as MMKV), and the function that plays haptics. If a component is missing, build it in the app from `createStyles`, `useCorners` and theme values, with Reanimated and Gesture Handler for motion.

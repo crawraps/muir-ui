@@ -8,7 +8,8 @@ permissions: { contents: read }
 
 concurrency:
   group: release
-  cancel-in-progress: false
+  # Every run waits its turn. By default a newer push would replace a waiting one, and its version would never be staged
+  queue: max
 
 env:
   STORYBOOK_ENABLED: true
@@ -48,7 +49,7 @@ jobs:
     if: vars.NPM_STAGING == 'true' && needs.version.outputs.stage != ''
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -63,9 +64,17 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: npm stage publish
-      # Keeps later pushes from staging it again while it waits
+
+  # Keeps later pushes from staging it again while it waits. A job of its own, so it can run again without staging
+  tag:
+    needs: [ version, stage ]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      # Nothing to do if the tag is on this commit already, and an error if it is on another
       - run: |
-          git tag "v$VERSION"
-          git push origin "v$VERSION"
+          if git ls-remote origin "refs/tags/v$VERSION" "refs/tags/v$VERSION^{}" | grep -q "^$GITHUB_SHA"; then exit 0; fi
+          git push origin "$GITHUB_SHA:refs/tags/v$VERSION"
         env:
           VERSION: ${{ needs.version.outputs.stage }}

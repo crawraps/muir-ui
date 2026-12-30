@@ -10,7 +10,10 @@ export interface OverlayHostProps {
   children?: ReactNode
 }
 
-/** What opened or closed a modal: its trigger, a button in it, a press on the scrim, Android's back, or a drag. */
+/**
+ * What opened or closed a modal: its trigger, a button in it, a press on the scrim, Android's back, or a drag. `close` is
+ * any button, such as a dialog's close button, a sheet's handle and `DialogClose`, so it does not mean that changes were saved.
+ */
 export type OpenChangeReason = 'trigger' | 'close' | 'scrim' | 'back' | 'drag'
 
 /** What a dialog and a bottom sheet share. */

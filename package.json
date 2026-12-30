@@ -56,8 +56,7 @@
     "lint:fix": "biome check --write",
     "test": "jest",
     "check": "bun run typecheck && bun run lint && bun run test && bun run build && publint --strict",
-    "changeset": "changeset",
-    "release": "bun run check && changeset publish"
+    "changeset": "changeset"
   },
   "peerDependencies": {
     "react": ">=19.3.0",

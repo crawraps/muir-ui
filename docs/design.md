@@ -58,7 +58,7 @@ function isCompactWindow(windowClass: WindowClass): boolean // compact or smalle
 const defaultTheme: Theme // dark, and the base of every theme
 ```
 
-- Tokens keep Material's names: `palette`, `typeface`, `shape`, `spacing`, `motion`, `opacity`, `glass`, `grain`, `layout`. **Every length is in density-independent pixels**, never `rem`.
+- Tokens keep Material's names: `palette`, `typeface`, `shape`, `spacing`, `motion`, `blur`, `opacity`, `glass`, `grain`, `layout`. **Every length is in density-independent pixels**, never `rem`.
 - `typeface.fonts` maps each family (`brand`, `plain`, `monospace`) and weight to a font name, since variable fonts are unreliable. The library ships no fonts and defaults to the system's. `typeStyle(theme, scale, size, family?)` turns a step of the type scale into a text style, with the nearest weight the family has.
 - `motion` holds a `curve` of four numbers for effects, and a `bounce` for movement, which runs on springs.
 - `storage` is synchronous, so the first frame already has the right theme.
@@ -118,7 +118,7 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - A `BottomSheetHost` takes the safe areas and margins as `insets` and should reach the bottom of the screen: an open sheet follows the keyboard, which is measured from there.
 - `snapPoints` are the heights a sheet rests at, in percent of its room. Without them it is as tall as its content.
 - A sheet scrolls its own content. A pull down at the top drags the sheet, everything else scrolls. Content may scroll sideways by itself, but not up and down, except for the text of a `multiline` `TextField`.
-- `onOpenChange(open, reason)` says why: `trigger`, `close`, `scrim`, `back` or `drag`. There are no events to cancel, as on the web. A parent refuses a close by leaving `open` at `true`, and a sheet dragged down rises again.
+- `onOpenChange(open, reason)` says why: `trigger`, `close`, `scrim`, `back` or `drag`. `close` is any button: the dialog's X, a sheet's handle, `DialogClose`, both of a `ConfirmDialog`. It does not tell saving from leaving, so a guard against losing changes asks on all of them, and the parent closes with `open` once the changes are saved or discarded. There are no events to cancel, as on the web. A parent refuses a close by leaving `open` at `true`, and a sheet dragged down rises again.
 - `open` is `false` to close. `undefined` makes the overlay uncontrolled, which keeps its last state.
 - `Dialog` always opens over the page, also from a sheet or a `BottomSheetHost`. It is centred between the safe areas and above the keyboard, and scrolls its focused input into sight. When the content does not fit, the body scrolls; a long title and long button labels scroll within a share of their own, so every part stays in reach.
 - `DialogClose` around a button closes the dialog or sheet it is in, also when `allowDismissing` is off.
@@ -126,7 +126,7 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - `DynamicModal` is a sheet on compact windows and a dialog from `medium`. It stays open when the window changes, but its trigger and children mount anew, so what they must not lose is kept above it.
 - `<Toaster manager={createToastManager()}>` goes inside the `OverlayHost`, once per manager. The manager works outside React and before the `Toaster` mounts, and `useToastManager()` gives it to the `Toaster`'s children.
 - Three toasts show at most, the newest in front. A press spreads the stack, and another closes it. While a screen reader runs it stays spread: a role for that press would need a text, and would hide the buttons in the toast.
-- `add` with the id of an open toast changes the options it is given, in place, as in Base UI. The toast counts as new: its time starts, its haptic plays and it is announced. Its `onClose` stays, unless that `add` gives another; the old one then never runs. `update` changes only what it is given too, and starts the time again, but does not repeat the haptic.
+- `add` with the id of an open toast changes the options it is given, in place, as in Base UI. The toast counts as new: its time starts, its haptic plays and it is announced. Its `onClose` stays, unless that `add` gives another; the old one then never runs. `update` changes only what it is given too, and starts the time again, but does not repeat the haptic. A changed text is announced.
 - The time of a toast starts once it is among the three that show, and goes on if newer ones push it back. In Base UI it starts with `add`, so a toast could be gone before anyone saw it. It stops while a press has the stack spread, while a finger is on a toast and while the app is in the background.
 - A preset restyles its kind of toast with `tokens`, so an error can have other colours than the rest.
 - An option of a toast beats its preset in `presets`, by its `type`, and a preset beats the `Toaster`. A `timeout` of 0 keeps a toast.

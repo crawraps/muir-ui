@@ -14,7 +14,7 @@ npx expo install @uilim/native-ui react-native-reanimated react-native-worklets 
 
 Then rebuild the app, since most of these have native code. Expo Go does not include `react-native-teleport`, so use a [development build](https://docs.expo.dev/develop/development-builds/introduction/).
 
-Without Expo, install the same packages with your package manager and add the Worklets plugin to `babel.config.js`, last. Expo adds it for you.
+Without Expo, install the same packages with your package manager, run `pod install` in `ios`, and add the Worklets plugin to `babel.config.js`, last. Expo adds it for you.
 
 ```js
 module.exports = {
@@ -28,7 +28,9 @@ module.exports = {
 Wrap the app once, in this order:
 
 ```tsx
-import { OverlayHost, ThemeProvider } from '@uilim/native-ui'
+import { OverlayHost, ThemeProvider, useTheme } from '@uilim/native-ui'
+import type { ReactNode } from 'react'
+import { View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
 export default function App() {
@@ -36,14 +38,22 @@ export default function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <OverlayHost closeLabel='Close'>
-          <Home />
+          <Page>
+            <Home />
+          </Page>
         </OverlayHost>
       </ThemeProvider>
     </SafeAreaProvider>
   )
 }
+
+function Page({ children }: { children: ReactNode }) {
+  const { theme } = useTheme()
+  return <View style={{ flex: 1, backgroundColor: theme.palette.background }}>{children}</View>
+}
 ```
 
+- The library does not paint the page: `Page` does, with the theme's background. A navigator draws its screens over it, so there give the screens that colour, such as with `contentStyle` in the `screenOptions` of a native stack.
 - Expo Router already has a `SafeAreaProvider`. Leave yours out there, and put the other two in the root layout.
 - `OverlayHost` draws sheets, dialogs and toasts above the app. It contains Gesture Handler's `GestureHandlerRootView` and Keyboard Controller's `KeyboardProvider`, so do not add your own.
 - `closeLabel` names the close buttons for screen readers. The library has no texts of its own.
@@ -166,7 +176,7 @@ const useStyles = createStyles(theme => ({
 
 - Themes are partial. Whatever you leave out comes from the built-in theme, which is dark, so a light theme needs its whole palette. Define them outside a component, so styles are built only once.
 - Every length is in density-independent pixels.
-- Pass `storage` to keep the person's choice of scheme, motion and effects. It must be synchronous, like MMKV.
+- Pass `storage` to keep the person's choice of scheme, motion, effects and haptics. It must be synchronous, like MMKV.
 - To use your own fonts, load them, then name one for each weight in `typeface.fonts`.
 
 Each component also has typed `tokens`: for one component as a prop, or for all of them in the theme.
