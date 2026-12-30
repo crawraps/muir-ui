@@ -78,7 +78,7 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - React Native does not pass text colour down to children, so `Pane`, `BottomSheet` and `Dialog` have no `contentColor` token. The app colours its own `Text`.
 - `style` reaches the root view and is for layout: margin, width, position.
 - A component documents only its own tokens. A nested one is reached through a prop that hands it over, like the button's `spinner`.
-- Every component passes `testID` and `ref` to its root. Only `TextField` gives them to its input, like the other props of `TextInput`.
+- Every component passes `testID` and `ref` to its root, except two. `TextField` gives them to its input, like the other props of `TextInput`. `Toaster` takes neither, nor a `style`: it has no root of its own, only its children and the toasts, which are drawn in the `OverlayHost` and come and go.
 
 ## Components
 
@@ -91,6 +91,8 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 | Feedback | `Progress`, `Spinner`, `Flame`, `Frost` |
 
 - Strings in a `Button` get the label's text style; other nodes render as they are. `useLabelColor()` gives an icon the label's colour.
+- A `Button` is 44 high on purpose, a little below Material's 48: that is the approved look. It answers touches in 48, through a vertical `hitSlop` that follows from its `minHeight`, and an app's own `hitSlop` wins. Android gives a view no touches outside its parent, so a parent as tall as the button cuts that back to 44. A `TextField` is 44 high too, without the extra area.
+- A `Button` mounts its spinner only while it is pending or fading out, since the spinner is many views.
 - A `Group` hands its corners and an even share of its size to its children without wrapping them. `Button`, `TextField`, `Pane` and the list rows take both. An app's own child calls `useCorners(shape)`, with the radius it has outside a group, and `useGroupShare()`, placed before its own style so that style can override it.
 - The share is `flex: 1` in a horizontal group and `flexGrow: 1` in a vertical one, so a child of a vertical group overrides it with `flexGrow`. A `ScrollView` has a `flexGrow` of its own that wins over a `flex` given to it, so a child whose root is one turns `flex` into `flexGrow`, as `Pane` does.
 - `Pane` has two variants, `surface` and `list`, and scrolls with `scroll`. The web's `as` and `fixed` are gone: there are no elements to choose, and a fixed pane is one without `scroll`.
@@ -121,9 +123,9 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - `onOpenChange(open, reason)` says why: `trigger`, `close`, `scrim`, `back` or `drag`. `close` is any button: the dialog's X, a sheet's handle, `DialogClose`, both of a `ConfirmDialog`. It does not tell saving from leaving, so a guard against losing changes asks on all of them, and the parent closes with `open` once the changes are saved or discarded. There are no events to cancel, as on the web. A parent refuses a close by leaving `open` at `true`, and a sheet dragged down rises again.
 - `open` is `false` to close. `undefined` makes the overlay uncontrolled, which keeps its last state.
 - `Dialog` always opens over the page, also from a sheet or a `BottomSheetHost`. It is centred between the safe areas and above the keyboard, and scrolls its focused input into sight. When the content does not fit, the body scrolls; a long title and long button labels scroll within a share of their own, so every part stays in reach.
-- `DialogClose` around a button closes the dialog or sheet it is in, also when `allowDismissing` is off.
+- `DialogClose` around a button closes the modal it is in, also when `allowDismissing` is off. Despite its name that may be a `BottomSheet` or a `DynamicModal` as well.
 - `ConfirmDialog` runs `onOpenChange` first, then `onConfirm` or `onCancel`: the first after its confirm button, the second after every other way of closing it. Neither runs when the parent closes it with `open`.
-- `DynamicModal` is a sheet on compact windows and a dialog from `medium`. It stays open when the window changes, but its trigger and children mount anew, so what they must not lose is kept above it.
+- `DynamicModal` is a sheet on compact windows and a dialog from `medium`. It stays open when the window changes, and keeps its place: a question that opened after it, beside it or in it, stays above it and gets back first. Its children mount anew, so what they must not lose is kept above it, the `open` of a modal among them included. The portal, the state and the entry in `modalStack` belong to the `DynamicModal`, and only the sheet or the dialog in them is swapped. In a `BottomSheetHost` it holds a slot there and one over the page, since the sheet goes to the first and the dialog to the second.
 - `<Toaster manager={createToastManager()}>` goes inside the `OverlayHost`, once per manager. The manager works outside React and before the `Toaster` mounts, and `useToastManager()` gives it to the `Toaster`'s children.
 - Three toasts show at most, the newest in front. A press spreads the stack, and another closes it. While a screen reader runs it stays spread: a role for that press would need a text, and would hide the buttons in the toast.
 - `add` with the id of an open toast changes the options it is given, in place, as in Base UI. The toast counts as new: its time starts, its haptic plays and it is announced. Its `onClose` stays, unless that `add` gives another; the old one then never runs. `update` changes only what it is given too, and starts the time again, but does not repeat the haptic. A changed text is announced.

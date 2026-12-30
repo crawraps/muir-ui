@@ -4,7 +4,7 @@ import Animated, { type SharedValue, useAnimatedStyle, useDerivedValue } from 'r
 import { joinText, withText } from '../../../shared/children'
 import { CornersReset } from '../../../shared/corners'
 import { CloseIcon } from '../../../shared/icons'
-import { ModalEntry } from '../../../shared/modal-stack'
+import { type EntryHolder, ModalEntry } from '../../../shared/modal-stack'
 import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useModalState, useOverlay } from '../../../shared/overlay'
 import { typeStyle, useTheme } from '../../../theming'
 import { SheetHostContext } from '../../bottom-sheet'
@@ -34,19 +34,22 @@ export function DialogFrame({ trigger, open: controlled, defaultOpen, onOpenChan
       {openOnPress(trigger, () => setOpen(true, 'trigger'))}
       {mounted && (
         <OverlayPortal layer='modal' open={open}>
-          <Surface {...props} finishClosing={finishClosing} finishOpening={finishOpening} open={open} setOpen={setOpen} />
+          <DialogSurface {...props} finishClosing={finishClosing} finishOpening={finishOpening} open={open} setOpen={setOpen} />
         </OverlayPortal>
       )}
     </>
   )
 }
 
-interface SurfaceProps
+interface DialogSurfaceProps
   extends Omit<DialogFrameProps, 'trigger' | 'open' | 'defaultOpen' | 'onOpenChange' | 'onOpenChangeComplete'>,
-    Pick<ReturnType<typeof useModalState>, 'open' | 'setOpen' | 'finishOpening' | 'finishClosing'> {}
+    Pick<ReturnType<typeof useModalState>, 'open' | 'setOpen' | 'finishOpening' | 'finishClosing'> {
+  /** Of the `HeldEntry` that it takes back for. */
+  entry?: EntryHolder
+}
 
-/** Apart from the `DialogFrame`, as it mounts only once there is a slot for it. */
-function Surface({
+/** Apart from the `DialogFrame`, as it mounts only once there is a slot for it. `DynamicModal` draws it too. */
+export function DialogSurface({
   label,
   allowDismissing = true,
   onBack,
@@ -63,7 +66,8 @@ function Surface({
   setOpen,
   finishOpening,
   finishClosing,
-}: SurfaceProps) {
+  entry,
+}: DialogSurfaceProps) {
   const { theme } = useTheme()
   const { containerColor, shape, width, padding, dismissColor } = useDialogTokens(tokens)
   const overlay = useOverlay()
@@ -83,7 +87,7 @@ function Surface({
 
   return (
     <ModalScope close={reason => setOpen(false, reason)}>
-      <ModalEntry back={onBack} close={() => setOpen(false, 'back')} dismissible={allowDismissing} open={open} />
+      <ModalEntry back={onBack} close={() => setOpen(false, 'back')} dismissible={allowDismissing} holder={entry} open={open} />
       <Scrim label={name} onPress={allowDismissing ? () => setOpen(false, 'scrim') : undefined} progress={opacity} visible={open && newest} />
       <Animated.View onLayout={onRoomLayout} pointerEvents={open ? 'box-none' : 'none'} style={[styles.room, roomStyle]}>
         <Animated.View

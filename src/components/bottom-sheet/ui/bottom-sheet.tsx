@@ -1,17 +1,18 @@
 import { type ComponentRef, useCallback, useContext, useMemo, useRef } from 'react'
 import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
-import Animated, { type SharedValue, useSharedValue } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CornersReset } from '../../../shared/corners'
-import { ModalEntry } from '../../../shared/modal-stack'
-import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useModalState, useOverlay, useRevealInput } from '../../../shared/overlay'
+import { type EntryHolder, ModalEntry } from '../../../shared/modal-stack'
+import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useOverlay, useRevealInput } from '../../../shared/overlay'
 import { TextTouchContext } from '../../../shared/text-scroll'
 import { PaneBleedContext } from '../../pane'
 import { useBottomSheetTokens } from '../config/tokens'
 import type { BottomSheetProps } from '../model/properties'
 import { SheetHostContext } from '../model/sheet-host-context'
 import { useSheetMotion } from '../model/use-sheet-motion'
+import { useSheetState } from '../model/use-sheet-state'
 
 /**
  * A sheet that slides up from the bottom and is dragged back down. It opens over the page, or in the nearest
@@ -19,18 +20,14 @@ import { useSheetMotion } from '../model/use-sheet-motion'
  */
 export function BottomSheet({ trigger, open: controlled, defaultOpen, onOpenChange, onOpenChangeComplete, ...props }: BottomSheetProps) {
   const host = useContext(SheetHostContext)
-  const asking = useSharedValue(false)
-  const onCloseRefused = useCallback(() => {
-    asking.value = false
-  }, [asking])
-  const { open, mounted, setOpen, finishOpening, finishClosing } = useModalState({ open: controlled, defaultOpen, onOpenChange, onOpenChangeComplete, onCloseRefused })
+  const { mounted, setOpen, ...state } = useSheetState({ open: controlled, defaultOpen, onOpenChange, onOpenChangeComplete })
 
   return (
     <>
       {openOnPress(trigger, () => setOpen(true, 'trigger'))}
       {mounted && (
-        <OverlayPortal host={host?.modals} layer='modal' open={open}>
-          <Sheet {...props} asking={asking} finishClosing={finishClosing} finishOpening={finishOpening} open={open} setOpen={setOpen} />
+        <OverlayPortal host={host?.modals} layer='modal' open={state.open}>
+          <Sheet {...props} {...state} setOpen={setOpen} />
         </OverlayPortal>
       )}
     </>
@@ -39,12 +36,13 @@ export function BottomSheet({ trigger, open: controlled, defaultOpen, onOpenChan
 
 interface SheetProps
   extends Omit<BottomSheetProps, 'trigger' | 'open' | 'defaultOpen' | 'onOpenChange' | 'onOpenChangeComplete'>,
-    Pick<ReturnType<typeof useModalState>, 'open' | 'setOpen' | 'finishOpening' | 'finishClosing'> {
-  asking: SharedValue<boolean>
+    Omit<ReturnType<typeof useSheetState>, 'mounted'> {
+  /** Of the `HeldEntry` that it takes back for. */
+  entry?: EntryHolder
 }
 
-/** Apart from the `BottomSheet`, as it mounts only once there is a slot for it. */
-function Sheet({
+/** Apart from the `BottomSheet`, as it mounts only once there is a slot for it. `DynamicModal` draws it too. */
+export function Sheet({
   label,
   allowDismissing = true,
   onBack,
@@ -59,6 +57,7 @@ function Sheet({
   children,
   open,
   setOpen,
+  entry,
   ...state
 }: SheetProps) {
   const { containerColor, shape, padding, gap, thumbColor, thumbWidth, thumbHeight } = useBottomSheetTokens(tokens)
@@ -96,7 +95,7 @@ function Sheet({
 
   return (
     <ModalScope close={reason => setOpen(false, reason)}>
-      <ModalEntry back={onBack} close={() => setOpen(false, 'back')} dismissible={allowDismissing} open={open} preview={backPreview ? preview : undefined} />
+      <ModalEntry back={onBack} close={() => setOpen(false, 'back')} dismissible={allowDismissing} holder={entry} open={open} preview={backPreview ? preview : undefined} />
       <Scrim
         color={scrim ? undefined : 'transparent'}
         label={name}

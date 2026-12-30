@@ -1,7 +1,10 @@
 /** A back gesture previewing a modal closing: `progress` from 0 to 1, then the close or a return to where it was. */
 export interface ModalBackPreview {
+  /** Follows the gesture, from 0 to 1. */
   progress(progress: number): void
+  /** The gesture went through: closes the modal, or gives it back if it takes that itself. */
   commit(): void
+  /** The gesture was given up: the modal returns to where it was. */
   cancel(): void
 }
 

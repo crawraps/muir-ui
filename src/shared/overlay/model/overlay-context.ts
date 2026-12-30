@@ -6,8 +6,8 @@ import { emptySlots, type ModalSlots } from '../lib/modal-slots'
 interface ModalPlaces {
   /** The name of a slot for modals, by its place from the bottom. */
   modalSlot(index: number): string
-  /** Gives a modal that opens the slot above all others, or notes that it started closing. */
-  placeModal(modal: string, open: boolean): void
+  /** Gives a modal that opens the slot above all others, or notes that it started closing. One not `drawn` here only keeps its slot. */
+  placeModal(modal: string, open: boolean, drawn: boolean): void
   releaseModal(modal: string): void
   /** Adds the progress of the scrim in a slot. Returns the function that takes it out. */
   addScrim(index: number, progress: SharedValue<number>): () => void

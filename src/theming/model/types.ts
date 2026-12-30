@@ -194,6 +194,7 @@ export interface ThemeStorage {
 }
 
 export interface ThemeProviderProps {
+  /** The app, with its `OverlayHost`. */
   children?: ReactNode
   /** Partial themes merged over the built-in one. Keep the object the same between renders, or every style is built again. */
   themes?: Record<string, DeepPartial<Theme>>

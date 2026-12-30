@@ -89,7 +89,7 @@ const useStyles = createStyles(theme => ({
 
 ### Text
 
-React Native does not pass text styles down. Strings directly in `Button`, `Dialog`, `DynamicModal`, list rows, `TextField`'s `description` and toasts get a style. Everywhere else, `BottomSheet` and `Pane` included, wrap text in `Text` with a style and colour, or React Native crashes. In a `Button`, an icon gets its colour from `useLabelColor()`.
+React Native does not pass text styles down. Strings directly in `Button`, `Dialog`, `DynamicModal`, list rows, `TextField`'s `description` and toasts get a style. Everywhere else, `BottomSheet` and `Pane` included, wrap text in `Text` with a style and colour, or React Native does not draw it, and logs an error in development. In a `Button`, an icon gets its colour from `useLabelColor()`.
 
 ### Groups
 
@@ -119,7 +119,7 @@ Each works with a `trigger`, with `open` and `onOpenChange`, or both.
 ```
 
 - **Close with `open={false}`.** `undefined` makes it uncontrolled, and it stays as it was. Write `open={item != null}`.
-- **Close from inside with `DialogClose`** around a button. The button's `onPress` runs first. It works in sheets too, and with `allowDismissing={false}`.
+- **Close from inside with `DialogClose`** around a button. The button's `onPress` runs first. Despite its name it also closes a `BottomSheet` and a `DynamicModal`, and it works with `allowDismissing={false}`.
 - **Refuse a close** by leaving `open` at `true`. To guard changes, ask on every close, whatever the reason:
 
 ```tsx
@@ -175,10 +175,9 @@ function Rename({ saved, onSave }: { saved: string; onSave(name: string): void }
 
 So `close` does not mean that the person saved.
 
-
 - `label` is a dialog's title. A sheet uses it only for screen readers, so draw a title yourself if it needs one.
 - A sheet scrolls its content. Put no vertical `ScrollView` or `FlatList` in it; sideways ones are fine. For text of several lines use `TextField`, not a bare `TextInput`.
-- `DynamicModal` mounts its trigger and children anew when the window crosses 600 dp. Keep what must survive, such as form values, above it.
+- `DynamicModal` stays open when the window crosses 600 dp, but its children mount anew. Keep what must survive above it: form values, and the `open` of a modal inside. A `ConfirmDialog` beside it, as in `Rename`, stays on top.
 - `ConfirmDialog` runs `onOpenChange`, then `onConfirm` or `onCancel`.
 
 ### Where `BottomSheetHost` goes

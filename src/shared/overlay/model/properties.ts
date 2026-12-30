@@ -36,9 +36,12 @@ export interface ModalProps {
   onOpenChangeComplete?(open: boolean): void
   /** Names the close button for screen readers. Defaults to the `OverlayHost`'s. */
   closeLabel?: string
+  /** What the modal holds. A `Dialog` gives strings and numbers a text style. In a `BottomSheet` they need a `Text`, or React Native does not draw them. */
   children?: ReactNode
   /** For layout, such as margin and width. */
   style?: StyleProp<ViewStyle>
+  /** Reaches the sheet or the dialog itself, not the scrim or the room around it. */
   testID?: string
+  /** Reaches the same view as `testID`. Empty while the modal is closed. */
   ref?: Ref<ViewInstance>
 }

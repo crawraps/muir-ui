@@ -1,5 +1,12 @@
+interface PlacedModal {
+  modal: string
+  open: boolean
+  /** Whether it is drawn here. One that another host draws for now keeps its place. */
+  drawn: boolean
+}
+
 /** What each slot for modals holds, bottom to top. `null` is a free one. */
-export type ModalSlots = readonly ({ modal: string; open: boolean } | null)[]
+export type ModalSlots = readonly (PlacedModal | null)[]
 
 /**
  * How many free slots wait above the modals. Android moves content into a slot only once that is on the screen, and an
@@ -19,17 +26,17 @@ export const emptySlots = withSpare([])
 
 export const slotOf = (slots: ModalSlots, modal: string) => slots.findIndex(slot => slot?.modal === modal)
 
-/** The slot of the newest open modal, or -1. A closing one above it does not count. */
-export const topSlot = (slots: ModalSlots) => highest(slots, slot => slot?.open === true)
+/** The slot of the newest open modal drawn here, or -1. A closing one above it does not count. */
+export const topSlot = (slots: ModalSlots) => highest(slots, slot => slot?.open === true && slot.drawn)
 
 export function releaseSlot(slots: ModalSlots, modal: string): ModalSlots {
   return slots.map(slot => (slot?.modal === modal ? null : slot))
 }
 
-/** Records that a modal opened or started closing. An opening one goes above all others; if it already is, it stays put. */
-export function placeModal(slots: ModalSlots, modal: string, open: boolean): ModalSlots {
+/** Records that a modal opened or started closing, or is drawn elsewhere. An opening one goes above all others; if it already is, it stays put. */
+export function placeModal(slots: ModalSlots, modal: string, open: boolean, drawn: boolean): ModalSlots {
   const current = slotOf(slots, modal)
-  const stays = current !== -1 && (!open || current === highest(slots))
+  const stays = current !== -1 && (!open || slots[current]?.open || current === highest(slots))
   const target = stays ? current : highest(slots) + 1
-  return withSpare(releaseSlot(slots, modal).map((slot, index) => (index === target ? { modal, open } : slot)))
+  return withSpare(releaseSlot(slots, modal).map((slot, index) => (index === target ? { modal, open, drawn } : slot)))
 }

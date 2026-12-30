@@ -2,4 +2,5 @@ export type { ConfirmDialogProps, DialogCloseProps, DialogProps, DialogTokens } 
 export { ConfirmDialog } from './ui/confirm-dialog'
 export { Dialog } from './ui/dialog'
 export { DialogClose } from './ui/dialog-close'
+export { DialogSurface } from './ui/dialog-frame'
 export { DialogTitle } from './ui/dialog-title'

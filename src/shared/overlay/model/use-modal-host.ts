@@ -29,7 +29,7 @@ export function useModalHost(): ModalHost & { name: string } {
   const places = useMemo(
     () => ({
       modalSlot: (index: number) => `${name}-modal-${index}`,
-      placeModal: (modal: string, open: boolean) => setSlots(current => placeModal(current, modal, open)),
+      placeModal: (modal: string, open: boolean, drawn: boolean) => setSlots(current => placeModal(current, modal, open, drawn)),
       releaseModal: (modal: string) => setSlots(current => releaseSlot(current, modal)),
       addScrim(slot: number, progress: SharedValue<number>) {
         setScrims(current => Array.from({ length: Math.max(current.length, slot + 1) }, (_, index) => (index === slot ? progress : (current[index] ?? null))))

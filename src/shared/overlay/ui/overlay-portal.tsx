@@ -11,6 +11,11 @@ interface ModalPortalProps {
   open: boolean
   /** Draws the modal in this host's slots instead of the `OverlayHost`'s. */
   host?: ModalHost
+  /**
+   * For a modal that may move between `host` and the `OverlayHost` while it is open: whether it is in the latter now.
+   * It holds a slot in both, so it stays below the modals that opened after it.
+   */
+  overPage?: boolean
   children: ReactNode
 }
 
@@ -35,11 +40,12 @@ export function OverlayPortal(props: ModalPortalProps | ToastPortalProps): React
   )
 }
 
-function ModalPortal({ open, host, children }: ModalPortalProps) {
+function ModalPortal({ open, host, overPage, children }: ModalPortalProps) {
   const overlay = useOverlay()
   const overlaySlots = useContext(ModalSlotsContext)
-  const places = host?.places ?? overlay
-  const slots = host?.slots ?? overlaySlots
+  const inHost = host && !overPage
+  const places = inHost ? host.places : overlay
+  const slots = inHost ? host.slots : overlaySlots
   const modal = useId()
   const current = slotOf(slots, modal)
   // Without a slot for a moment, as when a Suspense boundary hides it, the content keeps its state in the last one
@@ -51,7 +57,8 @@ function ModalPortal({ open, host, children }: ModalPortalProps) {
 
   return (
     <>
-      <ModalPlace modal={modal} open={open} places={places} />
+      {host && <ModalPlace drawn={!overPage} modal={modal} open={open} places={host.places} />}
+      {(!host || overPage !== undefined) && <ModalPlace drawn={!inHost} modal={modal} open={open} places={overlay} />}
       {index !== -1 && (
         <Slotted hidden={!newest} slot={places.modalSlot(index)}>
           <ModalSlotContext value={slot}>{children}</ModalSlotContext>
@@ -61,9 +68,17 @@ function ModalPortal({ open, host, children }: ModalPortalProps) {
   )
 }
 
+interface ModalPlaceProps {
+  modal: string
+  open: boolean
+  /** Whether it is drawn in these places. */
+  drawn: boolean
+  places: Pick<ModalHost['places'], 'placeModal' | 'releaseModal'>
+}
+
 /** Goes before the content: effects run in that order, so a modal takes its slot before one inside it that opens with it. */
-function ModalPlace({ modal, open, places: { placeModal, releaseModal } }: { modal: string; open: boolean; places: ModalHost['places'] }) {
-  useLayoutEffect(() => placeModal(modal, open), [placeModal, modal, open])
+function ModalPlace({ modal, open, drawn, places: { placeModal, releaseModal } }: ModalPlaceProps) {
+  useLayoutEffect(() => placeModal(modal, open, drawn), [placeModal, modal, open, drawn])
   useLayoutEffect(() => () => releaseModal(modal), [releaseModal, modal])
   return null
 }

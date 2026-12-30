@@ -2,7 +2,7 @@ export { BottomSheet, BottomSheetHost, type BottomSheetHostProps, type BottomShe
 export { Button, type ButtonProps, type ButtonTokens, type ButtonVariant, useLabelColor } from './components/button'
 export { ConfirmDialog, type ConfirmDialogProps, Dialog, DialogClose, type DialogCloseProps, type DialogProps, type DialogTokens } from './components/dialog'
 export { DynamicModal, type DynamicModalProps } from './components/dynamic-modal'
-export { Group, type GroupProps, type GroupTokens } from './components/group'
+export { Group, type GroupOrientation, type GroupProps, type GroupTokens } from './components/group'
 export {
   List,
   ListButton,
@@ -20,6 +20,7 @@ export { Pane, type PaneProps, type PaneTokens } from './components/pane'
 export { TextField, type TextFieldProps, type TextFieldTokens } from './components/text-field'
 export {
   createToastManager,
+  type Toast,
   Toaster,
   type ToasterProps,
   type ToastManager,
@@ -29,6 +30,6 @@ export {
   useToastManager,
 } from './components/toast'
 export { type Corners, useCorners, useGroupShare } from './shared/corners'
-export { type ModalStack, modalStack } from './shared/modal-stack'
+export { type ModalBackPreview, type ModalStack, modalStack } from './shared/modal-stack'
 export { type ModalProps, type OpenChangeReason, OverlayHost, type OverlayHostProps } from './shared/overlay'
 export * from './theming'

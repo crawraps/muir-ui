@@ -1,8 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, cleanup, configure, fireEvent, render, resetToDefaults, screen } from '@testing-library/react-native'
-import { type ReactElement, type ReactNode, useState } from 'react'
+import { Fragment, type ReactElement, type ReactNode, StrictMode, useState } from 'react'
 import { Dimensions, Pressable, View } from 'react-native'
-import { Button, ConfirmDialog, DialogClose, DynamicModal, type DynamicModalProps, defaultTheme, type MotionStrength, modalStack, OverlayHost, ThemeProvider } from '../../../index'
+import {
+  BottomSheetHost,
+  Button,
+  ConfirmDialog,
+  DialogClose,
+  DynamicModal,
+  type DynamicModalProps,
+  defaultTheme,
+  type MotionStrength,
+  modalStack,
+  OverlayHost,
+  ThemeProvider,
+} from '../../../index'
 
 function App({ children, motion = 'none' }: { children?: ReactNode; motion?: MotionStrength }) {
   return (
@@ -25,6 +37,19 @@ function Asking({ onCancel, onOpenChange }: { onCancel(): void; onOpenChange(ope
     <Modal defaultOpen onOpenChange={onOpenChange}>
       <ConfirmDialog cancelLabel='No' confirmLabel='Yes' onCancel={onCancel} onConfirm={() => undefined} onOpenChange={setAsking} open={asking} testID='confirm' />
     </Modal>
+  )
+}
+
+/** A question written beside the modal it is about. */
+function Beside({ modal, onCancel }: { modal: DynamicModalProps; onCancel?(): void }) {
+  const [asking, setAsking] = useState(false)
+  return (
+    <>
+      <Modal {...modal}>
+        <Pressable onPress={() => setAsking(true)} testID='ask' />
+      </Modal>
+      <ConfirmDialog cancelLabel='No' confirmLabel='Yes' onCancel={onCancel} onConfirm={() => undefined} onOpenChange={setAsking} open={asking} testID='confirm' />
+    </>
   )
 }
 
@@ -81,6 +106,26 @@ const isSheet = () => screen.queryByText('Title') !== null && screen.queryByRole
 /** Whether nothing in the modal hides it from screen readers. Portals are drawn in place here, in the app that the modal hides. */
 const isRead = (view: ReturnType<typeof screen.getByTestId> | null): boolean =>
   !view || (view.props.importantForAccessibility !== 'no-hide-descendants' && !view.props.accessibilityElementsHidden && (view.props.testID === 'modal' || isRead(view.parent)))
+
+type Element = ReturnType<typeof screen.getByTestId>
+function above(testID: string, matches: (view: Element) => boolean) {
+  let view = screen.getByTestId(testID).parent
+  while (view && !matches(view)) view = view.parent
+  return view!
+}
+/** Whether its slot is kept from screen readers. */
+const isHidden = (testID: string) => above(testID, ({ props }) => props.accessibilityElementsHidden !== undefined).props.accessibilityElementsHidden
+/** Where it is drawn among the slots, those of a `BottomSheetHost` below those of the `OverlayHost`. */
+function depth(testID: string) {
+  const slots = screen.container.queryAll(({ type }) => type === 'PortalHost').map(({ props }) => props.name)
+  const index = slots.indexOf(above(testID, ({ type }) => type === 'Portal').props.hostName)
+  expect(index).toBeGreaterThanOrEqual(0)
+  return index
+}
+async function back() {
+  await act(() => modalStack.closeTop())
+  await draw()
+}
 
 beforeEach(() => {
   jest.useFakeTimers()
@@ -267,6 +312,156 @@ describe('DynamicModal', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
 
     await act(() => modalStack.closeTop())
+    await draw()
+    expect(onOpenChange.mock.calls).toEqual([[false, 'back']])
+  })
+
+  describe.each([
+    ['over the page', Fragment, Fragment],
+    ['over the page in Strict Mode', StrictMode, Fragment],
+    ['in a BottomSheetHost', Fragment, BottomSheetHost],
+    ['in a BottomSheetHost in Strict Mode', StrictMode, BottomSheetHost],
+  ])('%s', (_, Mode, Host) => {
+    const app = (children: ReactNode) => (
+      <Mode>
+        <App>
+          <Host>{children}</Host>
+        </App>
+      </Mode>
+    )
+
+    it.each([400, 700])('keeps its place below a ConfirmDialog that is open beside it, from %i wide', async start => {
+      const onCancel = jest.fn()
+      const onOpenChange = jest.fn()
+      const onOpenChangeComplete = jest.fn()
+      await resize(start)
+      await show(app(<Beside modal={{ trigger: <Button>Open</Button>, onOpenChange, onOpenChangeComplete }} onCancel={onCancel} />))
+      await press('Open')
+      await arrange()
+      await fireEvent.press(screen.getByTestId('ask'))
+      await draw()
+      const confirm = depth('confirm')
+
+      for (const width of [1100 - start, start, 1100 - start]) {
+        await resize(width)
+        if (width === 400) await arrange()
+        expect(isSheet()).toBe(width === 400)
+        expect(depth('confirm')).toBe(confirm)
+        expect(depth('modal')).toBeLessThan(confirm)
+        expect(isHidden('confirm')).toBe(false)
+        // The sheets of a `BottomSheetHost` are hidden with the page
+        if (Host === Fragment || width === 700) expect(isHidden('modal')).toBe(true)
+        expect(modalStack.size).toBe(2)
+      }
+      expect(onCancel).not.toHaveBeenCalled()
+
+      await back()
+      expect(onCancel).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('confirm')).toBeNull()
+      expect(isHidden('modal')).toBe(false)
+      expect(onOpenChange.mock.calls).toEqual([[true, 'trigger']])
+      expect(onOpenChangeComplete.mock.calls).toEqual([[true]])
+
+      await back()
+      expect(screen.queryByTestId('modal')).toBeNull()
+      expect(onOpenChange.mock.calls.slice(1)).toEqual([[false, 'back']])
+      expect(onOpenChangeComplete.mock.calls.slice(1)).toEqual([[false]])
+      expect(modalStack.size).toBe(0)
+    })
+
+    it('opens above what is open already, also after a change', async () => {
+      await resize(400)
+      const both = (open: boolean) =>
+        app(
+          <>
+            <Modal open={open} />
+            <DynamicModal open testID='other' />
+          </>,
+        )
+      const rerender = await show(both(true))
+      expect(depth('modal')).toBeLessThan(depth('other'))
+      await rerender(both(false))
+      await resize(700)
+      await rerender(both(true))
+      expect(depth('modal')).toBeGreaterThan(depth('other'))
+      expect([isHidden('modal'), isHidden('other')]).toEqual([false, true])
+      await resize(400)
+      expect(depth('modal')).toBeGreaterThan(depth('other'))
+      expect([isHidden('modal'), isHidden('other')]).toEqual([false, true])
+    })
+
+    it('keeps a ConfirmDialog in it above it', async () => {
+      const onCancel = jest.fn()
+      await resize(400)
+      await show(app(<Asking onCancel={onCancel} onOpenChange={() => undefined} />))
+      for (const width of [700, 400, 700]) {
+        await resize(width)
+        expect(depth('modal')).toBeLessThan(depth('confirm'))
+        expect(isHidden('confirm')).toBe(false)
+      }
+      await back()
+      expect(onCancel).toHaveBeenCalledTimes(1)
+      expect(isHidden('modal')).toBe(false)
+    })
+
+    it('leaves nothing behind when it unmounts right after a change', async () => {
+      const onOpenChange = jest.fn()
+      const other = <DynamicModal key='other' open testID='other' />
+      const modal = <Modal key='modal' onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChange} open />
+      await resize(400)
+      const rerender = await show(app([other, modal]))
+      onOpenChange.mockClear()
+      await resize(700)
+      onOpenChange.mockClear()
+      await rerender(app([other]))
+      expect(modalStack.size).toBe(1)
+      expect(isHidden('other')).toBe(false)
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+  })
+
+  it('leaves its place when a change cuts its closing short', async () => {
+    const onOpenChange = jest.fn()
+    const onOpenChangeComplete = jest.fn()
+    await resize(700)
+    await show(
+      <App motion='full'>
+        <BottomSheetHost>
+          <DynamicModal defaultOpen testID='other' />
+          <Modal defaultOpen onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete} />
+        </BottomSheetHost>
+      </App>,
+    )
+    await wait(3000)
+    await back()
+    await wait(20)
+    expect(screen.getByTestId('modal')).toBeTruthy()
+    await resize(400)
+    expect(screen.queryByTestId('modal')).toBeNull()
+    expect(onOpenChange.mock.calls).toEqual([[false, 'back']])
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]])
+    expect(isHidden('other')).toBe(false)
+    expect(modalStack.size).toBe(1)
+  })
+
+  it('previews back only as a sheet', async () => {
+    const onOpenChange = jest.fn()
+    await resize(700)
+    await show(
+      <App motion='full'>
+        <Modal defaultOpen onOpenChange={onOpenChange} />
+      </App>,
+    )
+    expect(modalStack.previewTop()).toBeNull()
+    await resize(400)
+    await arrange()
+    const preview = modalStack.previewTop()
+    expect(preview).not.toBeNull()
+    await resize(700)
+    expect(modalStack.previewTop()).toBeNull()
+
+    // A turn during the gesture does not lose its end
+    await act(() => preview?.commit())
     await draw()
     expect(onOpenChange.mock.calls).toEqual([[false, 'back']])
   })

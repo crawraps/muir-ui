@@ -1,19 +1,22 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useLayoutEffect, useRef } from 'react'
 import { View } from 'react-native'
 import { joinText, withText } from '../../../shared/children'
-import { hideFromScreenReaders, type ModalProps } from '../../../shared/overlay'
+import { type EntryHolder, HeldEntry } from '../../../shared/modal-stack'
+import { hideFromScreenReaders, OverlayPortal, openOnPress } from '../../../shared/overlay'
 import { isCompactWindow, typeStyle, useTheme, useWindowClass } from '../../../theming'
-import { BottomSheet } from '../../bottom-sheet'
-import { Dialog, DialogTitle } from '../../dialog'
+import { Sheet, SheetHostContext, useSheetState } from '../../bottom-sheet'
+import { DialogSurface, DialogTitle } from '../../dialog'
 import type { DynamicModalProps } from '../model/properties'
 
 /**
  * A `BottomSheet` on a compact window and a `Dialog` on a wider one. It stays open when the window changes from one to
- * the other, but its children mount anew: keep above it what they must not lose, such as text and the `open` of modals inside.
+ * the other, below the modals that opened after it, but its children mount anew: keep above it what they must not lose,
+ * such as text and the `open` of modals inside.
  */
 export function DynamicModal({
+  trigger,
   open: controlled,
-  defaultOpen = false,
+  defaultOpen,
   onOpenChange,
   onOpenChangeComplete,
   dismissButton,
@@ -27,51 +30,44 @@ export function DynamicModal({
 }: DynamicModalProps) {
   const { theme } = useTheme()
   const compact = isCompactWindow(useWindowClass())
-  const [own, setOwn] = useState(defaultOpen)
-  const open = controlled ?? own
-  // So it stays as it is when the parent stops controlling it
-  if (own !== open) setOwn(open)
+  const host = useContext(SheetHostContext)
+  const { mounted, asking, ...state } = useSheetState({ open: controlled, defaultOpen, onOpenChange, onOpenChangeComplete })
+  const { open, setOpen, finishClosing } = state
+  const entry: EntryHolder = useRef(null)
 
-  const change: ModalProps['onOpenChange'] = (next, reason) => {
-    if (controlled === undefined) setOwn(next)
-    onOpenChange?.(next, reason)
-  }
-
-  /** Whether the end of the last opening or closing is still to be reported: a sheet or dialog that takes over opens anew. */
-  const unfinished = useRef(open)
-  const complete = (next: boolean) => {
-    if (!unfinished.current) return
-    unfinished.current = false
-    onOpenChangeComplete?.(next)
-  }
-
-  const last = useRef({ open, compact })
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `complete` is new with every render
+  const last = useRef(compact)
   useLayoutEffect(() => {
-    const before = last.current
-    last.current = { open, compact }
-    if (before.open !== open) unfinished.current = true
+    if (last.current === compact) return
+    last.current = compact
     // The one that was closing is gone, and the other starts out closed
-    if (before.compact !== compact && !open) complete(false)
-  }, [open, compact])
+    if (!open) finishClosing()
+  }, [compact, open, finishClosing])
 
-  const shared = { ...props, open, onOpenChange: change, onOpenChangeComplete: complete }
-  if (!compact) {
-    return (
-      <Dialog {...shared} dismissButton={dismissButton} tokens={tokens}>
-        {children}
-      </Dialog>
-    )
-  }
+  const shared = { ...props, ...state, entry }
   return (
-    <BottomSheet {...shared} backPreview={backPreview} scrim={scrim} snapPoints={snapPoints} tokens={sheetTokens}>
-      {props.label !== undefined && (
-        // The sheet names itself with the label already
-        <View {...hideFromScreenReaders(true)} style={{ marginBottom: theme.spacing.s }}>
-          <DialogTitle tokens={tokens}>{props.label}</DialogTitle>
-        </View>
+    <>
+      {openOnPress(trigger, () => setOpen(true, 'trigger'))}
+      {mounted && (
+        // It and the entry stay as the sheet and the dialog take turns, and with them the modal's place among the others
+        <OverlayPortal host={host?.modals} layer='modal' open={open} overPage={!compact}>
+          <HeldEntry holder={entry} open={open} />
+          {compact ? (
+            <Sheet {...shared} asking={asking} backPreview={backPreview} scrim={scrim} snapPoints={snapPoints} tokens={sheetTokens}>
+              {props.label !== undefined && (
+                // The sheet names itself with the label already
+                <View {...hideFromScreenReaders(true)} style={{ marginBottom: theme.spacing.s }}>
+                  <DialogTitle tokens={tokens}>{props.label}</DialogTitle>
+                </View>
+              )}
+              {withText(joinText(children), [typeStyle(theme, 'body', 'large'), { color: theme.palette['on-surface'] }])}
+            </Sheet>
+          ) : (
+            <DialogSurface {...shared} dismissButton={dismissButton} tokens={tokens}>
+              {children}
+            </DialogSurface>
+          )}
+        </OverlayPortal>
       )}
-      {withText(joinText(children), [typeStyle(theme, 'body', 'large'), { color: theme.palette['on-surface'] }])}
-    </BottomSheet>
+    </>
   )
 }
