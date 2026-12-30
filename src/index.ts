@@ -20,7 +20,7 @@ export { Pane, type PaneProps, type PaneTokens } from './components/pane'
 export { TextField, type TextFieldProps, type TextFieldTokens } from './components/text-field'
 export {
   createToastManager,
-  type Toast,
+  type ToastEntry,
   Toaster,
   type ToasterProps,
   type ToastManager,

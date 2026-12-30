@@ -2,10 +2,10 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import { LIMIT } from '../config/layout'
 import { closeToast, recordOf } from '../lib/create-toast-manager'
-import type { Toast, ToastManager } from './properties'
+import type { ToastEntry, ToastManager } from './properties'
 
 interface Timer {
-  toast: Toast
+  toast: ToastEntry
   timeout: number
   left: number
   /** While it runs. */
@@ -27,9 +27,9 @@ const isInBackground = () => AppState.currentState === 'background'
 
 interface ToastTimersOptions {
   manager: ToastManager
-  toasts: readonly Toast[]
+  toasts: readonly ToastEntry[]
   paused: boolean
-  timeoutOf(toast: Toast): number
+  timeoutOf(toast: ToastEntry): number
 }
 
 /** Closes each toast after its time, which starts once it is among those that show. All of them stop while `paused` or in the background, and go on with what was left. */

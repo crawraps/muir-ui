@@ -1,19 +1,19 @@
 import { useCallback, useState, useSyncExternalStore } from 'react'
 import { LIMIT } from '../config/layout'
 import { recordOf } from '../lib/create-toast-manager'
-import type { Toast, ToastManager } from './properties'
+import type { ToastEntry, ToastManager } from './properties'
 
 export interface DrawnToast {
   key: number
   /** As last shown, once it leaves. */
-  toast: Toast
+  toast: ToastEntry
   /** Its place in the stack, or the last one it had. */
   index: number
   leaving: boolean
 }
 
 /** What to draw after a change, newest first: the toasts that show, the next one, which waits out of sight, and those on their way out. */
-function drawn(before: readonly DrawnToast[], toasts: readonly Toast[]): DrawnToast[] {
+function drawn(before: readonly DrawnToast[], toasts: readonly ToastEntry[]): DrawnToast[] {
   const keys = new Set(toasts.map(toast => recordOf(toast).key))
   const live = toasts.slice(0, LIMIT + 1).map((toast, index) => ({ key: recordOf(toast).key, toast, index, leaving: false }))
   const leaving = before.filter(({ key, index }) => !keys.has(key) && index < LIMIT).map(item => (item.leaving ? item : { ...item, leaving: true }))

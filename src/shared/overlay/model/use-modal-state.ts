@@ -49,18 +49,21 @@ export function useModalState({ defaultOpen = false, ...props }: ModalStateOptio
     latest.current.onOpenChange?.(next, reason)
   }, [])
 
-  // Whether the end of the last opening or closing was reported
-  const completed = useRef(false)
+  // The `open` whose animation was last reported to have ended, until it changes
+  const reported = useRef<boolean | null>(null)
+  const active = useRef(false)
   useLayoutEffect(() => {
-    completed.current = false
+    // An `Activity` that shows an open modal again runs this too, and that is no new opening
+    if (!open || !reported.current) reported.current = null
+    active.current = true
     return () => {
-      completed.current = true
+      active.current = false
     }
   }, [open])
 
   const complete = useCallback((next: boolean) => {
-    if (completed.current || latest.current.open !== next || !latest.current.mounted) return
-    completed.current = true
+    if (!active.current || reported.current === next || latest.current.open !== next || !latest.current.mounted) return
+    reported.current = next
     if (!next) setMounted(false)
     latest.current.onOpenChangeComplete?.(next)
   }, [])

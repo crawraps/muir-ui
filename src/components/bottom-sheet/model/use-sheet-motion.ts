@@ -104,6 +104,11 @@ export function useSheetMotion({
   const progress = useDerivedValue(() => Math.min(1, pixels.value / (points.value[1] || 1)))
   const raised = useDerivedValue(() => (Math.max(0, areaHeight.value - top - tail) - room.value) * progress.value)
 
+  // It outlives the sheet in a `DynamicModal`, and one left waiting would keep the next sheet from rising
+  useLayoutEffect(() => {
+    asking.value = false
+  }, [asking])
+
   const addSheet = host?.addSheet
   useLayoutEffect(() => addSheet?.(slot, { pixels, raised }), [addSheet, slot, pixels, raised])
 

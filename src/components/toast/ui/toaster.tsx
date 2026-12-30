@@ -9,7 +9,7 @@ import { isCompactWindow, useTheme, useWindowClass } from '../../../theming'
 import { SheetHostContext } from '../../bottom-sheet'
 import { PaneBleedContext } from '../../pane'
 import { LIMIT, TIMEOUT } from '../config/layout'
-import type { ToasterProps, Toast as ToastType } from '../model/properties'
+import type { ToastEntry, ToasterProps } from '../model/properties'
 import { ToastManagerContext } from '../model/toast-manager-context'
 import { useDrawnToasts } from '../model/use-drawn-toasts'
 import { useScreenReader } from '../model/use-screen-reader'
@@ -33,7 +33,7 @@ export function Toaster({ manager, placement = 'top', closeLabel, presets, timeo
   const [height, setHeight] = useState(0)
 
   const { toasts, items, forget } = useDrawnToasts(manager)
-  const presetOf = ({ type }: ToastType) => (type === undefined ? undefined : presets?.[type])
+  const presetOf = ({ type }: ToastEntry) => (type === undefined ? undefined : presets?.[type])
 
   const screenReader = useScreenReader()
   const [pressed, setPressed] = useState(false)

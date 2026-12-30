@@ -4,7 +4,7 @@ import { useTheme } from '../../../theming'
 import { LIMIT } from '../config/layout'
 import { recordOf } from '../lib/create-toast-manager'
 import { stackToasts } from '../lib/stack-toasts'
-import type { Toast } from './properties'
+import type { ToastEntry } from './properties'
 import type { DrawnToast } from './use-drawn-toasts'
 
 export interface ToastPlace {
@@ -25,7 +25,7 @@ interface ToastStackOptions {
   /** Those that are drawn. */
   items: readonly DrawnToast[]
   /** Those that are open, drawn or not. */
-  toasts: readonly Toast[]
+  toasts: readonly ToastEntry[]
   spread: boolean
 }
 

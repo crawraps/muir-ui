@@ -41,7 +41,7 @@ export interface ToastOptions {
 }
 
 /** An open toast, as `toasts` of its manager lists it. */
-export type Toast = ToastOptions & { id: string }
+export type ToastEntry = ToastOptions & { id: string }
 
 export interface ToastManager {
   /**
@@ -56,7 +56,7 @@ export interface ToastManager {
   /** Runs `listener` on every change. Returns the unsubscribe function. */
   subscribe(listener: () => void): () => void
   /** The open toasts, newest first. The list never changes; every change makes a new one. */
-  readonly toasts: readonly Toast[]
+  readonly toasts: readonly ToastEntry[]
 }
 
 /** What toasts of one `type` share. Each of them beats the Toaster's own, and an option of the toast beats both. */

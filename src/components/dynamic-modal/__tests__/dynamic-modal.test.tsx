@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, cleanup, configure, fireEvent, render, resetToDefaults, screen } from '@testing-library/react-native'
-import { Fragment, type ReactElement, type ReactNode, StrictMode, useState } from 'react'
+import { Activity, Fragment, type ReactElement, type ReactNode, StrictMode, useState } from 'react'
 import { Dimensions, Pressable, View } from 'react-native'
+import type { PanGestureActiveEvent, PanGestureConfig } from 'react-native-gesture-handler'
 import {
   BottomSheetHost,
   Button,
@@ -15,6 +16,20 @@ import {
   OverlayHost,
   ThemeProvider,
 } from '../../../index'
+
+type Pan = Partial<Record<'onActivate' | 'onUpdate' | 'onDeactivate', (event: PanGestureActiveEvent) => void>>
+/** The last pan of a sheet's handle. */
+const mockHandle: { pan?: Pan } = {}
+jest.mock('react-native-gesture-handler', () => {
+  const actual = jest.requireActual<typeof import('react-native-gesture-handler')>('react-native-gesture-handler')
+  return {
+    ...actual,
+    usePanGesture(config: PanGestureConfig) {
+      if (!config.failOffsetX) mockHandle.pan = config as Pan
+      return actual.usePanGesture(config)
+    },
+  }
+})
 
 function App({ children, motion = 'none' }: { children?: ReactNode; motion?: MotionStrength }) {
   return (
@@ -464,5 +479,81 @@ describe('DynamicModal', () => {
     await act(() => preview?.commit())
     await draw()
     expect(onOpenChange.mock.calls).toEqual([[false, 'back']])
+  })
+
+  it('opens as a sheet again after a drag that ended as the window changed', async () => {
+    const onOpenChange = jest.fn()
+    const onOpenChangeComplete = jest.fn()
+    await resize(400)
+    await show(
+      <App>
+        <Modal defaultOpen onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete} trigger={<Button>Open</Button>} />
+      </App>,
+    )
+    await arrange()
+    const pan = mockHandle.pan!
+    await act(async () => {
+      pan.onActivate?.({ translationY: 0 } as never)
+      pan.onUpdate?.({ translationY: 200 } as never)
+    })
+    await resize(700)
+    await act(async () => pan.onDeactivate?.({ translationY: 200, velocityY: 0, canceled: false } as never))
+    await draw()
+    expect(onOpenChange.mock.calls).toEqual([[false, 'drag']])
+    expect(screen.queryByTestId('modal')).toBeNull()
+
+    await resize(400)
+    await press('Open')
+    await arrange()
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false], [true]])
+  })
+
+  it.each([
+    [400, 700],
+    [700, 400],
+  ])('reports its opening once when an Activity hides it at %i wide and shows it at %i', async (from, to) => {
+    const onOpenChangeComplete = jest.fn()
+    const app = (mode: 'visible' | 'hidden', open = true) => (
+      <App>
+        <Activity mode={mode}>
+          <Modal onOpenChangeComplete={onOpenChangeComplete} open={open} />
+        </Activity>
+      </App>
+    )
+    await resize(from)
+    const rerender = await show(app('visible'))
+    if (from === 400) await arrange()
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true]])
+
+    await rerender(app('hidden'))
+    await resize(to)
+    await rerender(app('visible'))
+    if (to === 400) await arrange()
+    expect(isSheet()).toBe(to === 400)
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true]])
+
+    await rerender(app('visible', false))
+    expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]])
+  })
+
+  it.each([400, 700])('is gone when it opened and closed again while an Activity hid it, %i wide', async width => {
+    const app = (mode: 'visible' | 'hidden', open: boolean) => (
+      <App>
+        <Activity mode={mode}>
+          <Modal open={open} />
+        </Activity>
+      </App>
+    )
+    await resize(width)
+    const rerender = await show(app('visible', true))
+    if (width === 400) await arrange()
+    await rerender(app('visible', false))
+    expect(screen.queryByTestId('modal')).toBeNull()
+
+    await rerender(app('hidden', false))
+    await rerender(app('hidden', true))
+    await rerender(app('hidden', false))
+    await rerender(app('visible', false))
+    expect(screen.queryByTestId('modal')).toBeNull()
   })
 })
