@@ -1,8 +1,6 @@
 import { type ReactNode, useLayoutEffect } from 'react'
 import { Image, PixelRatio, Platform, Pressable, StyleSheet, View } from 'react-native'
 import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated'
-import { useTheme } from '../../../theming'
-import { alpha } from '../../color'
 import { hideFromScreenReaders } from '../lib/hide-from-screen-readers'
 import { useModalSlot } from '../model/overlay-context'
 import { useScrimEffects } from '../model/scrim-effects'
@@ -13,8 +11,8 @@ export interface ScrimProps {
   progress: SharedValue<number>
   /** Whether it stops touches. Turn it off as the closing starts, and the app answers at once. */
   visible: boolean
-  /** Defaults to the theme's `scrim` at `opacity.s`. */
-  color?: string
+  /** Its tint, with the opacity it has once it shows fully. */
+  color: string
   /** How much it blurs what is behind it, in dp. */
   blur?: number
   /** How strong the noise is, 0–1. It is drawn only where scrims blur. */
@@ -27,7 +25,6 @@ export interface ScrimProps {
 
 /** Dims and blurs what is under a modal. Of several in a host only the newest shows, so that they do not add up. */
 export function Scrim({ progress, visible, color, blur = 0, grainOpacity = 0, onPress, label }: ScrimProps): ReactNode {
-  const { theme } = useTheme()
   const { blurs, grain } = useScrimEffects()
   const { index, places } = useModalSlot()
   const addScrim = places?.addScrim
@@ -38,7 +35,7 @@ export function Scrim({ progress, visible, color, blur = 0, grainOpacity = 0, on
 
   return (
     <View pointerEvents={visible ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
-      <Animated.View pointerEvents='none' style={[StyleSheet.absoluteFill, { backgroundColor: color ?? alpha(theme.palette.scrim, theme.opacity.s) }, faded]}>
+      <Animated.View pointerEvents='none' style={[StyleSheet.absoluteFill, { backgroundColor: color }, faded]}>
         {blurs && grain && grainOpacity > 0 && <Noise grain={grain} opacity={grainOpacity} />}
       </Animated.View>
       {visible && onPress && <Pressable accessibilityLabel={label} accessibilityRole='button' onPress={() => onPress()} style={StyleSheet.absoluteFill} />}

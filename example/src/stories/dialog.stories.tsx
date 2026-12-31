@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native'
 import { BottomSheet, BottomSheetHost, Button, createStyles, Dialog, DialogClose, TextField, typeStyle } from '@uilim/native-ui'
 import { type ReactNode, useState } from 'react'
 import { Text, View } from 'react-native'
+import { ColourfulPage } from '../colourful-page'
 
 const TEXT = 'The body of a dialog scrolls when it does not fit, and everything around it stays in place.'
 const PARAGRAPHS = Array.from({ length: 20 }, (_, index) => `${index + 1}. ${TEXT}`)
@@ -116,6 +117,32 @@ export const WithASheetInAHost: StoryObj<typeof Dialog> = {
 }
 
 export const Tokens: StoryObj<typeof Dialog> = { args: { tokens: { shape: 4, padding: 40, width: 280 } } }
+
+/** It blurs what is behind it on Android 12 and later, with high effects. */
+export const Scrim: StoryObj<typeof Dialog> = {
+  args: { tokens: { scrimColor: '#000000', scrimOpacity: 0.14, scrimBlur: 16, scrimGrainOpacity: 0.1 } },
+  render: args => (
+    <ColourfulPage>
+      <Dialog {...args} trigger={<Button variant='filled'>Open</Button>}>
+        {TEXT}
+      </Dialog>
+    </ColourfulPage>
+  ),
+}
+
+/** The sheet blurs as the dialog opens. The page behind both stays as blurred as it was. */
+export const OverASheet: StoryObj<typeof Dialog> = {
+  render: args => (
+    <ColourfulPage>
+      <BottomSheet label='Sheet' trigger={<Button variant='filled'>Open a sheet</Button>}>
+        <Line>{TEXT}</Line>
+        <Dialog {...args} trigger={<Button>Open the dialog</Button>}>
+          {TEXT}
+        </Dialog>
+      </BottomSheet>
+    </ColourfulPage>
+  ),
+}
 
 function Page({ children }: { children: ReactNode }) {
   const styles = useStyles()

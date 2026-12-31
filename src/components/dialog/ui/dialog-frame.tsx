@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import Animated, { type SharedValue, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
 import { joinText, withText } from '../../../shared/children'
+import { alpha } from '../../../shared/color'
 import { CornersReset } from '../../../shared/corners'
 import { CloseIcon } from '../../../shared/icons'
 import { type EntryHolder, ModalEntry } from '../../../shared/modal-stack'
-import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useModalState, useOverlay } from '../../../shared/overlay'
+import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useModalState, useOverlay, useScrimEffects } from '../../../shared/overlay'
 import { typeStyle, useTheme } from '../../../theming'
 import { SheetHostContext } from '../../bottom-sheet'
 import { Button } from '../../button'
@@ -69,7 +70,8 @@ export function DialogSurface({
   entry,
 }: DialogSurfaceProps) {
   const { theme } = useTheme()
-  const { containerColor, shape, width, padding, dismissColor } = useDialogTokens(tokens)
+  const { blurs } = useScrimEffects()
+  const { containerColor, shape, width, padding, dismissColor, scrimColor, scrimOpacity, scrimBlur, scrimGrainOpacity } = useDialogTokens(tokens, blurs !== null)
   const overlay = useOverlay()
   const name = closeLabel ?? overlay.closeLabel
   const { newest } = useModalSlot()
@@ -88,7 +90,15 @@ export function DialogSurface({
   return (
     <ModalScope close={reason => setOpen(false, reason)}>
       <ModalEntry back={onBack} close={() => setOpen(false, 'back')} dismissible={allowDismissing} holder={entry} open={open} />
-      <Scrim label={name} onPress={allowDismissing ? () => setOpen(false, 'scrim') : undefined} progress={opacity} visible={open && newest} />
+      <Scrim
+        blur={scrimBlur}
+        color={alpha(scrimColor, scrimOpacity)}
+        grainOpacity={scrimGrainOpacity}
+        label={name}
+        onPress={allowDismissing ? () => setOpen(false, 'scrim') : undefined}
+        progress={opacity}
+        visible={open && newest}
+      />
       <Animated.View onLayout={onRoomLayout} pointerEvents={open ? 'box-none' : 'none'} style={[styles.room, roomStyle]}>
         <Animated.View
           accessibilityLiveRegion={announced ? 'assertive' : undefined}

@@ -17,6 +17,14 @@ export interface BottomSheetTokens {
   thumbWidth: number
   /** Height of the handle. */
   thumbHeight: number
+  /** Drawn over what is behind the sheet, at `scrimOpacity`. */
+  scrimColor: string
+  /** How strongly it dims, 0–1. By default more where scrims do not blur: on low effects, on iOS and below Android 12. */
+  scrimOpacity: number
+  /** How much what is behind the sheet blurs, in dp. It counts only where scrims blur. */
+  scrimBlur: number
+  /** How strong the noise over the blur is, 0–1. It counts only where scrims blur. */
+  scrimGrainOpacity: number
 }
 
 export interface BottomSheetProps extends ModalProps {
@@ -27,7 +35,7 @@ export interface BottomSheetProps extends ModalProps {
   snapPoints?: number[]
   /** Whether the sheet follows Android's back gesture before it closes, with full motion only. Defaults to `true`. */
   backPreview?: boolean
-  /** Whether what is below is dimmed; it is out of reach either way. Defaults to `true`, unless a snap point reaches 100. */
+  /** Whether what is below is dimmed and blurred; it is out of reach either way. Defaults to `true`, unless a snap point reaches 100. */
   scrim?: boolean
   /** Restyles this sheet only. */
   tokens?: Partial<BottomSheetTokens>

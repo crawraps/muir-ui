@@ -87,6 +87,20 @@ const useStyles = createStyles(theme => ({
 - Lengths are in dp. Use `start` and `end`.
 - `useWindowClass()` with `isCompactWindow()` tells phones from wider windows.
 
+### Scrims
+
+What is behind an open sheet or dialog blurs, under a light tint and noise. The tokens `scrimColor`, `scrimOpacity`, `scrimBlur` (in dp) and `scrimGrainOpacity` of `bottomSheet` and `dialog` restyle that. `DynamicModal` takes them in `sheetTokens` and `tokens`.
+
+```tsx
+components: {
+  dialog: (theme: Theme) => ({ scrimBlur: theme.blur.l }),
+  bottomSheet: (theme: Theme) => ({ scrimBlur: theme.blur.s }),
+}
+```
+
+- Scrims blur on Android 12 and later with `effectsQuality` at `high`. Elsewhere they are only a tint, darker by default. A `scrimOpacity` of your own counts in both cases, so check it without blur too.
+- `scrimBlur: 0` turns off the blur only, and `scrimGrainOpacity: 0` the noise only. `scrim={false}` on a sheet turns off all of it.
+
 ### Text
 
 React Native does not pass text styles down. Strings directly in `Button`, `Dialog`, `DynamicModal`, list rows, `TextField`'s `description` and toasts get a style. Everywhere else, `BottomSheet` and `Pane` included, wrap text in `Text` with a style and colour, or React Native does not draw it, and logs an error in development. In a `Button`, an icon gets its colour from `useLabelColor()`.

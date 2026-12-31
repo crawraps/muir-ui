@@ -15,6 +15,14 @@ export interface DialogTokens {
   titleColor: string
   /** The icon of the close button. */
   dismissColor: string
+  /** Drawn over what is behind the dialog, at `scrimOpacity`. */
+  scrimColor: string
+  /** How strongly it dims, 0–1. By default more where scrims do not blur: on low effects, on iOS and below Android 12. */
+  scrimOpacity: number
+  /** How much what is behind the dialog blurs, in dp. It counts only where scrims blur. */
+  scrimBlur: number
+  /** How strong the noise over the blur is, 0–1. It counts only where scrims blur. */
+  scrimGrainOpacity: number
 }
 
 export interface DialogProps extends ModalProps {

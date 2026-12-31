@@ -52,7 +52,7 @@ export interface GlassLevel {
   opacity: Size
 }
 
-/** Noise drawn into blurred things. Never laid over text or crisp edges. */
+/** Noise drawn over blurred things, such as what is behind a scrim. Never laid over text or crisp edges. */
 export interface Grain {
   /** The strongest a speck gets, 0–1. */
   opacity: number
@@ -171,7 +171,7 @@ export type MotionStrength = 'full' | 'reduced' | 'none'
 
 /**
  * How rich decorations are:
- * - `high`: glass and scrims blur what is behind them
+ * - `high`: scrims blur what is behind them on Android 12 and later, under fine noise
  * - `low`: they only tint it, a little more opaquely
  */
 export type EffectsQuality = 'high' | 'low'

@@ -122,6 +122,10 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - A sheet scrolls its own content. A pull down at the top drags the sheet, everything else scrolls. Content may scroll sideways by itself, but not up and down, except for the text of a `multiline` `TextField`.
 - `onOpenChange(open, reason)` says why: `trigger`, `close`, `scrim`, `back` or `drag`. `close` is any button: the dialog's X, a sheet's handle, `DialogClose`, both of a `ConfirmDialog`. It does not tell saving from leaving, so a guard against losing changes asks on all of them, and the parent closes with `open` once the changes are saved or discarded. There are no events to cancel, as on the web. A parent refuses a close by leaving `open` at `true`, and a sheet dragged down rises again.
 - `open` is `false` to close. `undefined` makes the overlay uncontrolled, which keeps its last state.
+- Behind an open sheet or dialog everything blurs, older sheets and dialogs too, under a light tint and fine noise. The tokens `scrimColor`, `scrimOpacity`, `scrimBlur` and `scrimGrainOpacity` of `bottomSheet` and `dialog` set it. That is with high effects on Android 12 and later. Elsewhere a scrim is a darker tint, so `scrimOpacity` has two defaults.
+- The blur is React Native's `filter`, on what lies below a scrim: the app or a host's content, and each slot for modals. Where one scrim takes over from another their shares add up to one, so the page does not get sharper or more blurred for a moment. Those layers are views of their own on every platform, or starting a blur would move the app into a new one and take the focus from an input.
+- React Native fades a blurred view out towards its edges, so the `OverlayHost` paints `palette.background` behind the app meanwhile. It needs the `ThemeProvider` around it for that.
+- The noise is a tile that repeats, drawn from `theme.grain` once and while the app is idle. A modal that opens earlier gets its noise late.
 - `Dialog` always opens over the page, also from a sheet or a `BottomSheetHost`. It is centred between the safe areas and above the keyboard, and scrolls its focused input into sight. When the content does not fit, the body scrolls; a long title and long button labels scroll within a share of their own, so every part stays in reach.
 - `DialogClose` around a button closes the modal it is in, also when `allowDismissing` is off. Despite its name that may be a `BottomSheet` or a `DynamicModal` as well.
 - `ConfirmDialog` runs `onOpenChange` first, then `onConfirm` or `onCancel`: the first after its confirm button, the second after every other way of closing it. Neither runs when the parent closes it with `open`.
@@ -163,7 +167,7 @@ type ModalStack = {
 
 - Screen readers: without `Modal`, the content behind an overlay is hidden from them by hand, differently on each platform. Only a device shows whether VoiceOver and TalkBack respect it.
 - `autoFocus` in an overlay that is open on the app's first frame may not bring up Android's keyboard, as its content moves into the slot afterwards. No device has confirmed it.
-- Blur on Android needs the blurred content wrapped in `expo-blur`'s `BlurTargetView`. The API of `@uilim/native-ui/blur` has to make that hard to forget.
+- Android may leave out what a view draws outside of its own window layer, such as video and maps, when it blurs the app. No device has shown it yet.
 
 ## Order
 

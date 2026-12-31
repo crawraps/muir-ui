@@ -189,6 +189,26 @@ const square = <Button tokens={{ shape: 8 }}>Square</Button>
 const dark = { components: { button: { shape: 8 } } }
 ```
 
+### What is behind a sheet or a dialog
+
+It blurs, under a light tint and fine noise. Set how much for each of them, with a step of the theme's scales or a number:
+
+```tsx
+import type { Theme } from '@uilim/native-ui'
+
+const themes = {
+  dark: {
+    components: {
+      dialog: (theme: Theme) => ({ scrimBlur: theme.blur.l }),
+      bottomSheet: (theme: Theme) => ({ scrimBlur: theme.blur.s, scrimGrainOpacity: 0 }),
+    },
+  },
+}
+```
+
+- The tokens are `scrimColor`, `scrimOpacity`, `scrimBlur` and `scrimGrainOpacity`. The noise itself is the theme's `grain`.
+- It blurs on Android 12 and later. On iOS, on older Androids and with `effectsQuality` at `low` there is only a tint, a darker one.
+
 ## See it
 
 CI builds an Android app that shows every component. Open the newest green run of the [Android workflow](https://github.com/crawraps/uilim-native-ui/actions/workflows/android.yaml), signed in to GitHub, and download `showcase-android`.

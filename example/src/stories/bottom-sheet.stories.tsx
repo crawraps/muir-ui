@@ -3,6 +3,7 @@ import { BottomSheet, BottomSheetHost, type BottomSheetProps, Button, createStyl
 import { type ReactNode, useState } from 'react'
 import { ScrollView, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ColourfulPage } from '../colourful-page'
 
 const LINES = Array.from({ length: 40 }, (_, index) => `Line ${index + 1}`)
 
@@ -153,6 +154,18 @@ export const RefusingToClose: StoryObj<typeof BottomSheet> = {
 }
 
 export const Tokens: StoryObj<typeof BottomSheet> = { args: { tokens: { shape: 4, padding: 40, thumbWidth: 64 } } }
+
+/** It blurs what is behind it on Android 12 and later, with high effects. */
+export const Scrim: StoryObj<typeof BottomSheet> = {
+  args: { tokens: { scrimColor: '#000000', scrimOpacity: 0.12, scrimBlur: 16, scrimGrainOpacity: 0.07 } },
+  render: args => (
+    <ColourfulPage>
+      <BottomSheet {...args} trigger={<Button variant='filled'>Open</Button>}>
+        <Lines count={4} />
+      </BottomSheet>
+    </ColourfulPage>
+  ),
+}
 
 /** Closes with its own button, and otherwise only if it `closes`. */
 function Controlled({ closes = false, onOpenChange, ...props }: BottomSheetProps & { closes?: boolean }) {

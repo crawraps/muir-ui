@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { alpha } from '../../../shared/color'
 import { CornersReset } from '../../../shared/corners'
 import { type EntryHolder, ModalEntry } from '../../../shared/modal-stack'
-import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useOverlay, useRevealInput } from '../../../shared/overlay'
+import { ModalScope, OverlayPortal, openOnPress, Scrim, useModalSlot, useOverlay, useRevealInput, useScrimEffects } from '../../../shared/overlay'
 import { TextTouchContext } from '../../../shared/text-scroll'
 import { PaneBleedContext } from '../../pane'
 import { useBottomSheetTokens } from '../config/tokens'
@@ -60,7 +61,11 @@ export function Sheet({
   entry,
   ...state
 }: SheetProps) {
-  const { containerColor, shape, padding, gap, thumbColor, thumbWidth, thumbHeight } = useBottomSheetTokens(tokens)
+  const { blurs } = useScrimEffects()
+  const { containerColor, shape, padding, gap, thumbColor, thumbWidth, thumbHeight, scrimColor, scrimOpacity, scrimBlur, scrimGrainOpacity } = useBottomSheetTokens(
+    tokens,
+    blurs !== null,
+  )
   const overlay = useOverlay()
   const name = closeLabel ?? overlay.closeLabel
   const host = useContext(SheetHostContext)
@@ -97,7 +102,9 @@ export function Sheet({
     <ModalScope close={reason => setOpen(false, reason)}>
       <ModalEntry back={onBack} close={() => setOpen(false, 'back')} dismissible={allowDismissing} holder={entry} open={open} preview={backPreview ? preview : undefined} />
       <Scrim
-        color={scrim ? undefined : 'transparent'}
+        blur={scrim ? scrimBlur : 0}
+        color={scrim ? alpha(scrimColor, scrimOpacity) : 'transparent'}
+        grainOpacity={scrim ? scrimGrainOpacity : 0}
         label={name}
         onPress={allowDismissing ? () => setOpen(false, 'scrim') : undefined}
         progress={progress}

@@ -14,7 +14,7 @@ interface ModalProps {
 function Modal({ progress, blur = 16 }: ModalProps) {
   return (
     <OverlayPortal layer='modal' open>
-      <Scrim blur={blur} progress={progress} visible />
+      <Scrim blur={blur} color='#000000' progress={progress} visible />
     </OverlayPortal>
   )
 }
@@ -25,7 +25,7 @@ function Room({ progress }: ModalProps) {
   return (
     <>
       <OverlayPortal host={host} layer='modal' open>
-        <Scrim blur={16} progress={progress} visible />
+        <Scrim blur={16} color='#000000' progress={progress} visible />
       </OverlayPortal>
       <View testID='room'>
         <ModalSlotHosts {...host} />

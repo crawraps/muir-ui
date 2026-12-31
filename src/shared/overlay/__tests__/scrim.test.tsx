@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { PixelRatio, Platform, StyleSheet } from 'react-native'
 import { type SharedValue, useSharedValue } from 'react-native-reanimated'
-import { ThemeProvider } from '../../../index'
 import { type ScrimEffects, ScrimEffectsContext } from '../model/scrim-effects'
 import { Scrim, type ScrimProps } from '../ui/scrim'
 
@@ -14,11 +13,9 @@ const rich: ScrimEffects = { blurs: 'layers', grain: { uri: 'data:tile', size: 1
 function Example({ effects = plain, ...props }: Partial<ScrimProps> & { effects?: ScrimEffects }) {
   progress = useSharedValue(0.5)
   return (
-    <ThemeProvider>
-      <ScrimEffectsContext value={effects}>
-        <Scrim progress={progress} visible {...props} />
-      </ScrimEffectsContext>
-    </ThemeProvider>
+    <ScrimEffectsContext value={effects}>
+      <Scrim color='#102030' progress={progress} visible {...props} />
+    </ScrimEffectsContext>
   )
 }
 
@@ -34,9 +31,9 @@ describe('Scrim', () => {
     jest.useRealTimers()
   })
 
-  it("is the theme's scrim colour, and follows its progress", async () => {
+  it('is a tint that follows its progress', async () => {
     await render(<Example />)
-    expect(tint()).toHaveStyle({ backgroundColor: 'rgba(0, 0, 0, 0.36)' })
+    expect(tint()).toHaveStyle({ backgroundColor: '#102030' })
     expect(tint().props.jestAnimatedStyle.value).toMatchObject({ opacity: 0.5 })
 
     await act(async () => {
@@ -44,12 +41,6 @@ describe('Scrim', () => {
       jest.advanceTimersByTime(100)
     })
     expect(tint().props.jestAnimatedStyle.value).toMatchObject({ opacity: 1 })
-  })
-
-  it('takes another colour', async () => {
-    await render(<Example color='red' />)
-
-    expect(tint()).toHaveStyle({ backgroundColor: 'red' })
   })
 
   it('is a button named by its label when it can be pressed', async () => {

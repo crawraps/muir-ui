@@ -1,4 +1,4 @@
-import { type ColorScheme, createStyles, type MotionStrength, OverlayHost, ThemeProvider, typeStyle, useTheme } from '@uilim/native-ui'
+import { type ColorScheme, createStyles, type EffectsQuality, type MotionStrength, OverlayHost, ThemeProvider, typeStyle, useTheme } from '@uilim/native-ui'
 import { StatusBar } from 'expo-status-bar'
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
@@ -8,6 +8,7 @@ import { light } from './themes'
 const themes = { light, dark: {} }
 const SCHEMES: readonly ColorScheme[] = ['light', 'dark', 'system']
 const MOTION_STRENGTHS: readonly MotionStrength[] = ['full', 'reduced', 'none']
+const EFFECTS_QUALITIES: readonly EffectsQuality[] = ['high', 'low']
 
 // Storybook mounts the frame anew for every story, and the choices have to outlive that
 const choices = new Map<string, string>()
@@ -19,7 +20,7 @@ const storage = {
   },
 }
 
-/** What every story is shown in: the theme, and a bar that switches the scheme and motion strength. */
+/** What every story is shown in: the theme, and a bar that switches the scheme, motion strength and effects. */
 export function ShowcaseFrame({ children }: { children: ReactNode }) {
   return (
     <SafeAreaProvider>
@@ -34,7 +35,7 @@ export function ShowcaseFrame({ children }: { children: ReactNode }) {
 
 function Frame({ children }: { children: ReactNode }) {
   const styles = useStyles()
-  const { mode, scheme, setScheme, motionStrength, setMotionStrength } = useTheme()
+  const { mode, scheme, setScheme, motionStrength, setMotionStrength, effectsQuality, setEffectsQuality } = useTheme()
 
   return (
     <SafeAreaView style={styles.root}>
@@ -42,6 +43,7 @@ function Frame({ children }: { children: ReactNode }) {
       <View style={styles.bar}>
         <Choice label='Scheme' onChange={setScheme} options={SCHEMES} value={scheme} />
         <Choice label='Motion' onChange={setMotionStrength} options={MOTION_STRENGTHS} value={motionStrength} />
+        <Choice label='Effects' onChange={setEffectsQuality} options={EFFECTS_QUALITIES} value={effectsQuality} />
       </View>
       <View style={styles.story}>{children}</View>
     </SafeAreaView>
