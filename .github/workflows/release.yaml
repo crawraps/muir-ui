@@ -41,7 +41,10 @@ jobs:
           if [ "$version" != 0.0.0 ] && [ -z "$changesets" ] && [ -z "$tag" ]; then
             echo "stage=$version" >> "$GITHUB_OUTPUT"
           fi
-      - uses: changesets/action/version@v2
+          if [ -n "$changesets" ]; then echo "pending=true" >> "$GITHUB_OUTPUT"; fi
+      # It fails when there is nothing to release, and `stage` would then never run
+      - if: steps.state.outputs.pending == 'true'
+        uses: changesets/action/version@v2
 
   # Hands the version to npm, where it waits for the maintainer's approval
   stage:
