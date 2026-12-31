@@ -7,6 +7,7 @@ import { hideFromScreenReaders } from '../lib/hide-from-screen-readers'
 import { topSlot } from '../lib/modal-slots'
 import { ModalSlotsContext, OverlayContext } from '../model/overlay-context'
 import type { OverlayHostProps } from '../model/properties'
+import { ScrimEffectsContext, useHostEffects } from '../model/scrim-effects'
 import { useBackButton } from '../model/use-back-button'
 import { useModalHost } from '../model/use-modal-host'
 import { ModalSlotHosts } from './modal-slot-hosts'
@@ -20,6 +21,7 @@ import { ModalSlotHosts } from './modal-slot-hosts'
 export function OverlayHost({ closeLabel, back = 'internal', children }: OverlayHostProps) {
   const { name, slots, places } = useModalHost()
   const context = useMemo(() => ({ closeLabel, toastSlot: `${name}-toast`, ...places }), [closeLabel, name, places])
+  const effects = useHostEffects()
   useBackButton(back === 'internal')
   // Only here: whichever caller unmounts first turns it off for all
   useResizeMode()
@@ -29,14 +31,16 @@ export function OverlayHost({ closeLabel, back = 'internal', children }: Overlay
       <KeyboardProvider>
         <PortalProvider>
           <OverlayContext value={context}>
-            <ModalSlotsContext value={slots}>
-              {/* Never collapsed, or hiding the app would insert a native view and move all of it there */}
-              <View {...hideFromScreenReaders(topSlot(slots) !== -1)} collapsable={false} style={styles.app}>
-                {children}
-              </View>
-              <ModalSlotHosts places={places} slots={slots} />
-              <PortalHost name={context.toastSlot} style={StyleSheet.absoluteFill} />
-            </ModalSlotsContext>
+            <ScrimEffectsContext value={effects}>
+              <ModalSlotsContext value={slots}>
+                {/* Never collapsed, or hiding the app would insert a native view and move all of it there */}
+                <View {...hideFromScreenReaders(topSlot(slots) !== -1)} collapsable={false} style={styles.app}>
+                  {children}
+                </View>
+                <ModalSlotHosts places={places} slots={slots} />
+                <PortalHost name={context.toastSlot} style={StyleSheet.absoluteFill} />
+              </ModalSlotsContext>
+            </ScrimEffectsContext>
           </OverlayContext>
         </PortalProvider>
       </KeyboardProvider>

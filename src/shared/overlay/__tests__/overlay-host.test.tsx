@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, cleanup, configure, fireEvent, render, renderHook, resetToDefaults, screen } from '@testing-library/react-native'
 import { createContext, Fragment, type ReactNode, StrictMode, useContext, useEffect } from 'react'
-import { BackHandler, Pressable, Text, View } from 'react-native'
-import { modalStack } from '../../../index'
+import { BackHandler, Platform, Pressable, Text, View } from 'react-native'
+import { type EffectsQuality, modalStack, ThemeProvider } from '../../../index'
 import { ModalEntry } from '../../modal-stack'
 import { type ModalProps, ModalScope, OverlayHost, type OverlayHostProps, OverlayPortal, useCloseModal, useModalState, useOverlay } from '..'
+import { useScrimEffects } from '../model/scrim-effects'
 
 type TestModalProps = Pick<ModalProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'onOpenChangeComplete' | 'onBack' | 'allowDismissing' | 'children'> & { name: string }
 
@@ -42,11 +43,17 @@ function CloseButton() {
   )
 }
 
+function Blurs() {
+  return <Text testID='blurs'>{String(useScrimEffects().blurs)}</Text>
+}
+
 const host = (children: ReactNode, props: Partial<OverlayHostProps> = {}) => (
-  <OverlayHost closeLabel='Close' {...props}>
-    <View testID='app' />
-    {children}
-  </OverlayHost>
+  <ThemeProvider>
+    <OverlayHost closeLabel='Close' {...props}>
+      <View testID='app' />
+      {children}
+    </OverlayHost>
+  </ThemeProvider>
 )
 
 // As in React Native's BackHandler.android.js: latest first, until one returns true
@@ -119,6 +126,30 @@ describe('OverlayHost', () => {
     for (const own of [names.slice(0, half), names.slice(half)]) {
       expect(own.filter(name => name.endsWith('toast'))).toEqual([own.at(-1)])
     }
+  })
+})
+
+describe('how scrims blur', () => {
+  it.each<['android' | 'ios', number, EffectsQuality, string]>([
+    ['android', 31, 'high', 'layers'],
+    ['android', 31, 'low', 'null'],
+    // The person can pick it there too
+    ['android', 30, 'high', 'null'],
+    ['ios', 26, 'high', 'null'],
+  ])('on %s %d with %s effects: %s', async (os, version, quality, blurs) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os)
+    const release = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version)
+    await render(
+      <ThemeProvider defaultEffectsQuality={quality}>
+        <OverlayHost closeLabel='Close'>
+          <Blurs />
+        </OverlayHost>
+      </ThemeProvider>,
+    )
+
+    expect(screen.getByTestId('blurs')).toHaveTextContent(blurs)
+    platform.restore()
+    release.mockRestore()
   })
 })
 
