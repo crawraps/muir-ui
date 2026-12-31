@@ -61,6 +61,15 @@ describe('Scrim', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('keeps presses and gestures from what is below', async () => {
+    await render(<Example />)
+
+    // React Native would leave out a root that only positions, and nothing would take the press
+    expect(root().props.collapsable).toBe(false)
+    // On Android, Gesture Handler looks for a view with a background that takes touches
+    expect(tint().props.pointerEvents ?? 'auto').toBe('auto')
+  })
+
   it('while not visible takes no touches and is no button', async () => {
     await render(<Example label='Close' onPress={jest.fn()} visible={false} />)
 

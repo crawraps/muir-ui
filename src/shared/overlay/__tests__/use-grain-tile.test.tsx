@@ -97,6 +97,15 @@ describe('useGrainTile', () => {
     expect(queue.size).toBe(0)
   })
 
+  it('stays null where idle callbacks are missing, as in the Jest preset of React Native', async () => {
+    Reflect.deleteProperty(globalThis, 'requestIdleCallback')
+    Reflect.deleteProperty(globalThis, 'cancelIdleCallback')
+    const { result, unmount } = await show(grain({ opacity: 0.16 }))
+
+    expect(result.current).toBeNull()
+    await unmount()
+  })
+
   it('stops when it unmounts', async () => {
     const { unmount } = await show(grain({ opacity: 0.15 }))
     expect(queue.size).toBe(1)

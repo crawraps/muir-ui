@@ -172,6 +172,7 @@ type ModalStack = {
 - Screen readers: without `Modal`, the content behind an overlay is hidden from them by hand, differently on each platform. Only a device shows whether VoiceOver and TalkBack respect it.
 - `autoFocus` in an overlay that is open on the app's first frame may not bring up Android's keyboard, as its content moves into the slot afterwards. No device has confirmed it.
 - Android may leave out what a view draws outside of its own window layer, such as video and maps, when it blurs the app. No device has shown it yet.
+- Android's blur fades a view out towards its edges. The app has a background against it, but a sheet under a dialog and the content of a `BottomSheetHost` do not, and may look see-through along the screen's edge.
 
 ## Order
 

@@ -148,7 +148,7 @@ Expected: FAIL, no `ScrimEffectsContext`
 
 `useHostEffects` reads the platform while rendering, and calls `useGrainTile(theme.grain, blurs !== null)`. `OverlayHost` provides its memoised result around everything it draws.
 
-`Scrim`'s root is a plain view with the `pointerEvents` of today. In it are the animated tint, with the noise inside and `pointerEvents='none'`, and above it the `Pressable`. The `Image` has `fadeDuration={0}` and is hidden from screen readers.
+`Scrim`'s root is a plain view with `collapsable={false}` and the `pointerEvents` of today. In it are the animated tint, with the noise inside, and above it the `Pressable`. The tint takes touches: on Android, Gesture Handler stops at a view without a handler only if it has a background. The `Image` has `fadeDuration={0}` and is hidden from screen readers.
 
 - [ ] **Step 4: Run the tests, then commit**
 

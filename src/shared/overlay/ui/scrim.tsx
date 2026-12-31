@@ -36,10 +36,11 @@ export function Scrim({ progress, visible, color, blur = 0, grainOpacity = 0, on
   const faded = useAnimatedStyle(() => ({ opacity: shown.get() }))
 
   return (
-    <View pointerEvents={visible ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
+    <View collapsable={false} pointerEvents={visible ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
       {/* Beside the tint, as the system's blur does not work in a view that is partly transparent */}
       {blurs === 'backdrop' && Backdrop && blur > 0 && <Backdrop radius={radius} />}
-      <Animated.View pointerEvents='none' style={[StyleSheet.absoluteFill, { backgroundColor: color }, faded]}>
+      {/* It has to take touches: on Android, only a view with a background stops the gestures of what is below */}
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: color }, faded]}>
         {blurs && grain && grainOpacity > 0 && <Noise grain={grain} opacity={grainOpacity} />}
       </Animated.View>
       {visible && onPress && <Pressable accessibilityLabel={label} accessibilityRole='button' onPress={() => onPress()} style={StyleSheet.absoluteFill} />}

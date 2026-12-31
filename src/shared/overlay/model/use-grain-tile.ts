@@ -26,7 +26,8 @@ export function useGrainTile(grain: Grain, enabled: boolean): GrainTile | null {
   const [drawn, setDrawn] = useState(kept)
 
   useEffect(() => {
-    if (!enabled) return
+    // React Native's Jest preset has no idle callbacks. An app's tests then go without noise
+    if (!enabled || typeof requestIdleCallback === 'undefined') return
     if (kept?.key === key) {
       setDrawn(kept)
       return
