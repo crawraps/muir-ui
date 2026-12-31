@@ -1,7 +1,7 @@
 import { useCallback, useContext, useMemo, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated'
-import { hideFromScreenReaders, ModalSlotHosts, topSlot, useModalHost } from '../../../shared/overlay'
+import { BlurredLayer, hideFromScreenReaders, ModalSlotHosts, topSlot, useModalHost } from '../../../shared/overlay'
 import { stackSheets } from '../lib/stack-sheets'
 import type { BottomSheetHostProps } from '../model/properties'
 import { type HostedSheet, type SheetHost, SheetHostContext } from '../model/sheet-host-context'
@@ -55,12 +55,11 @@ function OuterHost({ insets, style, contentStyle, children, onLayout, ...props }
         }}
         style={[styles.root, style]}
       >
-        {/* Never collapsed, or hiding it would insert a native view and move all of it there */}
-        <View {...hideFromScreenReaders(topSlot(slots) !== -1)} collapsable={false} style={[styles.inset, paddingOf(insets)]}>
+        <BlurredLayer {...hideFromScreenReaders(topSlot(slots) !== -1)} below={0} places={places} style={[styles.inset, paddingOf(insets)]}>
           <View style={styles.box}>
             <Animated.View style={[styles.content, contentStyle, lifted]}>{children}</Animated.View>
           </View>
-        </View>
+        </BlurredLayer>
         <ModalSlotHosts places={places} slots={slots} />
       </View>
     </SheetHostContext>

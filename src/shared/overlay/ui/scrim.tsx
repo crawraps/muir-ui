@@ -15,6 +15,8 @@ export interface ScrimProps {
   visible: boolean
   /** Defaults to the theme's `scrim` at `opacity.s`. */
   color?: string
+  /** How much it blurs what is behind it, in dp. */
+  blur?: number
   /** How strong the noise is, 0–1. It is drawn only where scrims blur. */
   grainOpacity?: number
   /** Makes it a button. Without it a press does nothing, and still does not reach what is below. */
@@ -23,14 +25,15 @@ export interface ScrimProps {
   label?: string
 }
 
-/** Dims what is under a modal. Of several in a host only the newest shows, so that they do not add up. */
-export function Scrim({ progress, visible, color, grainOpacity = 0, onPress, label }: ScrimProps): ReactNode {
+/** Dims and blurs what is under a modal. Of several in a host only the newest shows, so that they do not add up. */
+export function Scrim({ progress, visible, color, blur = 0, grainOpacity = 0, onPress, label }: ScrimProps): ReactNode {
   const { theme } = useTheme()
   const { blurs, grain } = useScrimEffects()
   const { index, places } = useModalSlot()
   const addScrim = places?.addScrim
   const uncovered = places?.uncovered
-  useLayoutEffect(() => addScrim?.(index, progress), [addScrim, index, progress])
+  const layerBlur = blurs === 'layers' ? Math.max(0, blur) : 0
+  useLayoutEffect(() => addScrim?.(index, { progress, blur: layerBlur }), [addScrim, index, progress, layerBlur])
   const faded = useAnimatedStyle(() => ({ opacity: progress.get() * (uncovered?.get()[index] ?? 1) }))
 
   return (

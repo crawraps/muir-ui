@@ -2,6 +2,13 @@ import { createContext, useContext } from 'react'
 import type { SharedValue } from 'react-native-reanimated'
 import { emptySlots, type ModalSlots } from '../lib/modal-slots'
 
+/** A scrim as its host knows it. */
+export interface PlacedScrim {
+  progress: SharedValue<number>
+  /** How much it blurs the layers below it once it shows fully, in dp. */
+  blur: number
+}
+
 /** All of it stays the same between renders. */
 interface ModalPlaces {
   /** The name of a slot for modals, by its place from the bottom. */
@@ -9,10 +16,12 @@ interface ModalPlaces {
   /** Gives a modal that opens the slot above all others, or notes that it started closing. One not `drawn` here only keeps its slot. */
   placeModal(modal: string, open: boolean, drawn: boolean): void
   releaseModal(modal: string): void
-  /** Adds the progress of the scrim in a slot. Returns the function that takes it out. */
-  addScrim(index: number, progress: SharedValue<number>): () => void
+  /** Adds the scrim in a slot. Returns the function that takes it out. */
+  addScrim(index: number, scrim: PlacedScrim): () => void
   /** How much the scrims of newer modals leave to the one in each slot, 0–1. */
   uncovered: SharedValue<number[]>
+  /** How much the scrims blur what is below each slot, in dp. */
+  behind: SharedValue<number[]>
 }
 
 /** What draws modals in slots: the `OverlayHost`, or a part of a screen with sheets of its own. */
