@@ -1,4 +1,5 @@
 import { type ColorScheme, createStyles, type EffectsQuality, type MotionStrength, OverlayHost, ThemeProvider, typeStyle, useTheme } from '@uilim/native-ui'
+import { BlurBackdrop } from '@uilim/native-ui/blur'
 import { StatusBar } from 'expo-status-bar'
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
@@ -25,7 +26,7 @@ export function ShowcaseFrame({ children }: { children: ReactNode }) {
   return (
     <SafeAreaProvider>
       <ThemeProvider storage={storage} themes={themes}>
-        <OverlayHost closeLabel='Close'>
+        <OverlayHost blur={BlurBackdrop} closeLabel='Close'>
           <Frame>{children}</Frame>
         </OverlayHost>
       </ThemeProvider>

@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect } from 'react'
 import { Image, PixelRatio, Platform, Pressable, StyleSheet, View } from 'react-native'
-import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated'
+import Animated, { type SharedValue, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
 import { hideFromScreenReaders } from '../lib/hide-from-screen-readers'
 import { useModalSlot } from '../model/overlay-context'
 import { useScrimEffects } from '../model/scrim-effects'
@@ -25,16 +25,20 @@ export interface ScrimProps {
 
 /** Dims and blurs what is under a modal. Of several in a host only the newest shows, so that they do not add up. */
 export function Scrim({ progress, visible, color, blur = 0, grainOpacity = 0, onPress, label }: ScrimProps): ReactNode {
-  const { blurs, grain } = useScrimEffects()
+  const { blurs, grain, Backdrop } = useScrimEffects()
   const { index, places } = useModalSlot()
   const addScrim = places?.addScrim
   const uncovered = places?.uncovered
   const layerBlur = blurs === 'layers' ? Math.max(0, blur) : 0
   useLayoutEffect(() => addScrim?.(index, { progress, blur: layerBlur }), [addScrim, index, progress, layerBlur])
-  const faded = useAnimatedStyle(() => ({ opacity: progress.get() * (uncovered?.get()[index] ?? 1) }))
+  const shown = useDerivedValue(() => progress.get() * (uncovered?.get()[index] ?? 1))
+  const radius = useDerivedValue(() => blur * shown.get())
+  const faded = useAnimatedStyle(() => ({ opacity: shown.get() }))
 
   return (
     <View pointerEvents={visible ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
+      {/* Beside the tint, as the system's blur does not work in a view that is partly transparent */}
+      {blurs === 'backdrop' && Backdrop && blur > 0 && <Backdrop radius={radius} />}
       <Animated.View pointerEvents='none' style={[StyleSheet.absoluteFill, { backgroundColor: color }, faded]}>
         {blurs && grain && grainOpacity > 0 && <Noise grain={grain} opacity={grainOpacity} />}
       </Animated.View>

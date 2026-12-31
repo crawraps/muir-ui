@@ -21,10 +21,10 @@ import { ModalSlotHosts } from './modal-slot-hosts'
  * soft input mode to `adjustResize`, which no longer shrinks the app then: use Keyboard Controller's components for
  * screens with inputs. Set the same mode in the app's manifest, as those components return to that one when they unmount.
  */
-export function OverlayHost({ closeLabel, back = 'internal', children }: OverlayHostProps) {
+export function OverlayHost({ closeLabel, back = 'internal', blur: Backdrop, children }: OverlayHostProps) {
   const { name, slots, places } = useModalHost()
   const context = useMemo(() => ({ closeLabel, toastSlot: `${name}-toast`, ...places }), [closeLabel, name, places])
-  const effects = useHostEffects()
+  const effects = useHostEffects(Backdrop ?? null)
   const { background } = useTheme().theme.palette
   const blur = useBlurBelow(places, 0)
   // Android fades a blurred view out towards its edges

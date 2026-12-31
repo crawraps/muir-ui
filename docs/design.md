@@ -10,7 +10,9 @@ In: the theme, 24 components, overlays, and the preferences that affect how they
 
 Out: navigation, forms, icons beyond the few the components draw, storage, text in any language, and anything about a specific app.
 
-**Built in 0.1.0:** the theme, `OverlayHost`, `Button`, `Group`, `TextField`, `List` with its three rows, `Pane`, both loaders, `BottomSheet` with its host, `Dialog`, `ConfirmDialog`, `DynamicModal` and `Toaster`. The rest of this document's components, `/frost` and `/blur` come later.
+**Built in 0.1.0:** the theme, `OverlayHost`, `Button`, `Group`, `TextField`, `List` with its three rows, `Pane`, both loaders, `BottomSheet` with its host, `Dialog`, `ConfirmDialog`, `DynamicModal` and `Toaster`. The rest of this document's components and `/frost` come later.
+
+**Built since:** blur and noise in scrims, with `/blur`.
 
 ## Entry points
 
@@ -18,7 +20,7 @@ Out: navigation, forms, icons beyond the few the components draw, storage, text 
 | --- | --- | --- |
 | `@uilim/native-ui` | Theme and all components but Frost | None |
 | `@uilim/native-ui/frost` | `Frost`, `useFrost` | `@shopify/react-native-skia` |
-| `@uilim/native-ui/blur` | `BlurBackdrop`, for scrims and glass | `expo-blur` |
+| `@uilim/native-ui/blur` | `BlurBackdrop`, for scrims on iOS | `expo-blur`, optional |
 
 Required peers: `react`, `react-native`, `react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`, `react-native-safe-area-context`, `react-native-svg`, `react-native-keyboard-controller`, `react-native-teleport`.
 
@@ -122,9 +124,11 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - A sheet scrolls its own content. A pull down at the top drags the sheet, everything else scrolls. Content may scroll sideways by itself, but not up and down, except for the text of a `multiline` `TextField`.
 - `onOpenChange(open, reason)` says why: `trigger`, `close`, `scrim`, `back` or `drag`. `close` is any button: the dialog's X, a sheet's handle, `DialogClose`, both of a `ConfirmDialog`. It does not tell saving from leaving, so a guard against losing changes asks on all of them, and the parent closes with `open` once the changes are saved or discarded. There are no events to cancel, as on the web. A parent refuses a close by leaving `open` at `true`, and a sheet dragged down rises again.
 - `open` is `false` to close. `undefined` makes the overlay uncontrolled, which keeps its last state.
-- Behind an open sheet or dialog everything blurs, older sheets and dialogs too, under a light tint and fine noise. The tokens `scrimColor`, `scrimOpacity`, `scrimBlur` and `scrimGrainOpacity` of `bottomSheet` and `dialog` set it. That is with high effects on Android 12 and later. Elsewhere a scrim is a darker tint, so `scrimOpacity` has two defaults.
-- The blur is React Native's `filter`, on what lies below a scrim: the app or a host's content, and each slot for modals. Where one scrim takes over from another their shares add up to one, so the page does not get sharper or more blurred for a moment. Those layers are views of their own on every platform, or starting a blur would move the app into a new one and take the focus from an input.
+- Behind an open sheet or dialog everything blurs, older sheets and dialogs too, under a light tint and fine noise. The tokens `scrimColor`, `scrimOpacity`, `scrimBlur` and `scrimGrainOpacity` of `bottomSheet` and `dialog` set it. That is with high effects, on Android 12 and later and on iOS with the host's `blur`. Elsewhere a scrim is a darker tint, so `scrimOpacity` has two defaults.
+- On Android the blur is React Native's `filter`, on what lies below a scrim: the app or a host's content, and each slot for modals. Where one scrim takes over from another their shares add up to one, so the page does not get sharper or more blurred for a moment. Those layers are views of their own on every platform, or starting a blur would move the app into a new one and take the focus from an input.
 - React Native fades a blurred view out towards its edges, so the `OverlayHost` paints `palette.background` behind the app meanwhile. It needs the `ThemeProvider` around it for that.
+- On iOS React Native blurs only behind an experimental flag, so there a scrim draws the component in `<OverlayHost blur={BlurBackdrop}>` under its tint. It gets the radius as a shared value and is animated with it, since the system's blur does not work in a view that is partly transparent. `BlurBackdrop` turns the radius into `expo-blur`'s strength. Apple documents no radius, so the conversion is a guess until a device shows it.
+- `expo-blur` is not used on Android: it blurs a copy of one wrapped view, so every open modal would need a wrapper, or a dialog would hide the sheet below it.
 - The noise is a tile that repeats, drawn from `theme.grain` once and while the app is idle. A modal that opens earlier gets its noise late.
 - `Dialog` always opens over the page, also from a sheet or a `BottomSheetHost`. It is centred between the safe areas and above the keyboard, and scrolls its focused input into sight. When the content does not fit, the body scrolls; a long title and long button labels scroll within a share of their own, so every part stays in reach.
 - `DialogClose` around a button closes the modal it is in, also when `allowDismissing` is off. Despite its name that may be a `BottomSheet` or a `DynamicModal` as well.
@@ -173,4 +177,5 @@ type ModalStack = {
 
 1. Repository setup, theme, `createStyles`.
 2. `OverlayHost`, `Button`, text input, loader: enough to try the token system before 20 components copy it.
-3. The remaining components, then Frost and blur.
+3. Blur and noise in scrims.
+4. The remaining components, then Frost and glass.

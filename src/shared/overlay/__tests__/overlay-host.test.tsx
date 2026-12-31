@@ -43,6 +43,8 @@ function CloseButton() {
   )
 }
 
+const Backdrop = () => null
+
 function Blurs() {
   return <Text testID='blurs'>{String(useScrimEffects().blurs)}</Text>
 }
@@ -130,18 +132,22 @@ describe('OverlayHost', () => {
 })
 
 describe('how scrims blur', () => {
-  it.each<['android' | 'ios', number, EffectsQuality, string]>([
-    ['android', 31, 'high', 'layers'],
-    ['android', 31, 'low', 'null'],
-    // The person can pick it there too
-    ['android', 30, 'high', 'null'],
-    ['ios', 26, 'high', 'null'],
-  ])('on %s %d with %s effects: %s', async (os, version, quality, blurs) => {
+  it.each<['android' | 'ios', number, EffectsQuality, string, string]>([
+    ['android', 31, 'high', 'no component', 'layers'],
+    ['android', 31, 'high', 'a component', 'layers'],
+    ['android', 31, 'low', 'no component', 'null'],
+    // The person can pick high effects there too
+    ['android', 30, 'high', 'no component', 'null'],
+    ['android', 30, 'high', 'a component', 'null'],
+    ['ios', 26, 'high', 'no component', 'null'],
+    ['ios', 26, 'high', 'a component', 'backdrop'],
+    ['ios', 26, 'low', 'a component', 'null'],
+  ])('on %s %d with %s effects and %s to blur with: %s', async (os, version, quality, component, blurs) => {
     const platform = jest.replaceProperty(Platform, 'OS', os)
     const release = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version)
     await render(
       <ThemeProvider defaultEffectsQuality={quality}>
-        <OverlayHost closeLabel='Close'>
+        <OverlayHost blur={component === 'a component' ? Backdrop : undefined} closeLabel='Close'>
           <Blurs />
         </OverlayHost>
       </ThemeProvider>,

@@ -5,7 +5,7 @@ description: '@uilim/native-ui components and theme in a React Native app. Use w
 
 # Building with @uilim/native-ui
 
-This file ships with the installed version. For the exact props and defaults, read the doc comments in the package's `src/components/<name>/model/properties.ts`, with the token defaults beside it in `config/tokens.ts`. The props that sheets and dialogs share are in `src/shared/overlay/model/properties.ts`, and the theme's types in `src/theming/model/types.ts`. `DynamicModal` has no tokens of its own: it takes those of the dialog and the sheet. What `src/index.ts` exports is all there is; import from `@uilim/native-ui` only.
+This file ships with the installed version. For the exact props and defaults, read the doc comments in the package's `src/components/<name>/model/properties.ts`, with the token defaults beside it in `config/tokens.ts`. The props that sheets and dialogs share are in `src/shared/overlay/model/properties.ts`, and the theme's types in `src/theming/model/types.ts`. `DynamicModal` has no tokens of its own: it takes those of the dialog and the sheet. What `src/index.ts` exports is all there is, but for `BlurBackdrop`: import from `@uilim/native-ui`, and that one from `@uilim/native-ui/blur`.
 
 ## Setup
 
@@ -31,6 +31,7 @@ function Page({ children }: { children: ReactNode }) {
 - The library does not paint the page. `Page` does, from inside `ThemeProvider`. A navigator draws its screens over it, so there set the same colour on the screens, such as with `contentStyle` in the `screenOptions` of a native stack.
 - Expo Router brings the `SafeAreaProvider`. `OverlayHost` brings `GestureHandlerRootView` and `KeyboardProvider`.
 - Anything pressable needs `OverlayHost` above it, or a `GestureHandlerRootView` where there is none, such as in a test screen.
+- To blur behind sheets and dialogs on iOS, install `expo-blur` and set `<OverlayHost blur={BlurBackdrop}>`, imported from `@uilim/native-ui/blur`. Android needs neither. Leave both out in an app without Expo's modules.
 - Without Expo, `react-native-worklets/plugin` is the last Babel plugin.
 
 ## Choosing a component
@@ -98,7 +99,7 @@ components: {
 }
 ```
 
-- Scrims blur on Android 12 and later with `effectsQuality` at `high`. Elsewhere they are only a tint, darker by default. A `scrimOpacity` of your own counts in both cases, so check it without blur too.
+- Scrims blur with `effectsQuality` at `high`, on Android 12 and later and on iOS with the host's `blur`. Elsewhere they are only a tint, darker by default. A `scrimOpacity` of your own counts in both cases, so check it without blur too.
 - `scrimBlur: 0` turns off the blur only, and `scrimGrainOpacity: 0` the noise only. `scrim={false}` on a sheet turns off all of it.
 
 ### Text

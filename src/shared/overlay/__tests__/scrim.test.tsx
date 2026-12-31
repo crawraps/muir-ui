@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { PixelRatio, Platform, StyleSheet } from 'react-native'
-import { type SharedValue, useSharedValue } from 'react-native-reanimated'
+import Animated, { type SharedValue, useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
+import type { BlurBackdropProps } from '../model/properties'
 import { type ScrimEffects, ScrimEffectsContext } from '../model/scrim-effects'
 import { Scrim, type ScrimProps } from '../ui/scrim'
 
 let progress: SharedValue<number>
 
-const plain: ScrimEffects = { blurs: null, grain: null }
-const rich: ScrimEffects = { blurs: 'layers', grain: { uri: 'data:tile', size: 160 } }
+const plain: ScrimEffects = { blurs: null, grain: null, Backdrop: null }
+const rich: ScrimEffects = { blurs: 'layers', grain: { uri: 'data:tile', size: 160 }, Backdrop: null }
+
+const Backdrop = ({ radius }: BlurBackdropProps) => <Animated.View style={useAnimatedStyle(() => ({ width: radius.get() }))} testID='backdrop' />
 
 function Example({ effects = plain, ...props }: Partial<ScrimProps> & { effects?: ScrimEffects }) {
   progress = useSharedValue(0.5)
@@ -63,6 +66,35 @@ describe('Scrim', () => {
 
     expect(root().props.pointerEvents).toBe('none')
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  describe('with a component that blurs', () => {
+    const backdrop: ScrimEffects = { ...rich, blurs: 'backdrop', Backdrop }
+
+    it('draws it under the tint and apart from it, with a radius that follows the progress', async () => {
+      await render(<Example blur={16} effects={backdrop} grainOpacity={0.1} />)
+      expect(screen.getByTestId('backdrop').props.jestAnimatedStyle.value.width).toBe(8)
+      // The system's blur does not work in a view that is partly transparent
+      expect(tint()).not.toContainElement(screen.getByTestId('backdrop'))
+      expect(root().children[0]).toBe(screen.getByTestId('backdrop'))
+      expect(noises()).toHaveLength(1)
+
+      await act(async () => {
+        progress.set(1)
+        jest.advanceTimersByTime(100)
+      })
+      expect(screen.getByTestId('backdrop').props.jestAnimatedStyle.value.width).toBe(16)
+    })
+
+    it.each<[string, Partial<ScrimProps>, ScrimEffects]>([
+      ['without a blur', { blur: 0 }, backdrop],
+      ['where the layers blur', { blur: 16 }, { ...backdrop, blurs: 'layers' }],
+      ['with low effects', { blur: 16 }, { ...backdrop, blurs: null }],
+    ])('does not draw it %s', async (_, props, effects) => {
+      await render(<Example {...props} effects={effects} />)
+
+      expect(screen.queryByTestId('backdrop')).toBeNull()
+    })
   })
 
   it('draws noise where it blurs, which fades with the tint', async () => {

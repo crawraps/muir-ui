@@ -17,7 +17,7 @@ export interface DialogTokens {
   dismissColor: string
   /** Drawn over what is behind the dialog, at `scrimOpacity`. */
   scrimColor: string
-  /** How strongly it dims, 0–1. By default more where scrims do not blur: on low effects, on iOS and below Android 12. */
+  /** How strongly it dims, 0–1. By default more where scrims do not blur: with low effects, below Android 12, and on iOS without the `OverlayHost`'s `blur`. */
   scrimOpacity: number
   /** How much what is behind the dialog blurs, in dp. It counts only where scrims blur. */
   scrimBlur: number

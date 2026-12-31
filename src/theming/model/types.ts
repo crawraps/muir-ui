@@ -171,7 +171,7 @@ export type MotionStrength = 'full' | 'reduced' | 'none'
 
 /**
  * How rich decorations are:
- * - `high`: scrims blur what is behind them on Android 12 and later, under fine noise
+ * - `high`: scrims blur what is behind them, under fine noise, on Android 12 and later and on iOS with the `OverlayHost`'s `blur`
  * - `low`: they only tint it, a little more opaquely
  */
 export type EffectsQuality = 'high' | 'low'

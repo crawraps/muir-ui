@@ -23,6 +23,12 @@ module.exports = {
 }
 ```
 
+To blur what is behind sheets and dialogs on iOS as well, also install `expo-blur`. It needs [Expo's modules](https://docs.expo.dev/bare/installing-expo-modules/), and is optional: Android blurs without it.
+
+```sh
+npx expo install expo-blur
+```
+
 ## Set up
 
 Wrap the app once, in this order:
@@ -207,7 +213,8 @@ const themes = {
 ```
 
 - The tokens are `scrimColor`, `scrimOpacity`, `scrimBlur` and `scrimGrainOpacity`. The noise itself is the theme's `grain`.
-- It blurs on Android 12 and later. On iOS, on older Androids and with `effectsQuality` at `low` there is only a tint, a darker one.
+- Android blurs from version 12 on. iOS needs `expo-blur` and `<OverlayHost blur={BlurBackdrop}>`, with `BlurBackdrop` from `@uilim/native-ui/blur`. The strength there comes close to `scrimBlur`, but is not exact.
+- Without blur, and with `effectsQuality` at `low`, there is only a tint, a darker one.
 
 ## See it
 

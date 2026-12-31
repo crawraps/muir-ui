@@ -155,7 +155,7 @@ export const RefusingToClose: StoryObj<typeof BottomSheet> = {
 
 export const Tokens: StoryObj<typeof BottomSheet> = { args: { tokens: { shape: 4, padding: 40, thumbWidth: 64 } } }
 
-/** It blurs what is behind it on Android 12 and later, with high effects. */
+/** It blurs what is behind it with high effects, on iOS and from Android 12 on. */
 export const Scrim: StoryObj<typeof BottomSheet> = {
   args: { tokens: { scrimColor: '#000000', scrimOpacity: 0.12, scrimBlur: 16, scrimGrainOpacity: 0.07 } },
   render: args => (

@@ -118,7 +118,7 @@ export const WithASheetInAHost: StoryObj<typeof Dialog> = {
 
 export const Tokens: StoryObj<typeof Dialog> = { args: { tokens: { shape: 4, padding: 40, width: 280 } } }
 
-/** It blurs what is behind it on Android 12 and later, with high effects. */
+/** It blurs what is behind it with high effects, on iOS and from Android 12 on. */
 export const Scrim: StoryObj<typeof Dialog> = {
   args: { tokens: { scrimColor: '#000000', scrimOpacity: 0.14, scrimBlur: 16, scrimGrainOpacity: 0.1 } },
   render: args => (

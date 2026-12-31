@@ -1,11 +1,23 @@
-import type { ReactElement, ReactNode, Ref } from 'react'
+import type { ComponentType, ReactElement, ReactNode, Ref } from 'react'
 import type { StyleProp, ViewInstance, ViewStyle } from 'react-native'
+import type { SharedValue } from 'react-native-reanimated'
+
+export interface BlurBackdropProps {
+  /** How much to blur, in dp. It changes as a sheet or a dialog opens, is dragged and closes. */
+  radius: SharedValue<number>
+}
 
 export interface OverlayHostProps {
   /** Names the close buttons of sheets, dialogs and toasts for screen readers, such as 'Close'. */
   closeLabel: string
   /** Who answers Android's back button: the library, or a navigator reading `modalStack`. Defaults to `internal`. */
   back?: 'internal' | 'external'
+  /**
+   * Blurs what is behind sheets and dialogs on iOS, with high effects: `BlurBackdrop` from `@uilim/native-ui/blur`, or a
+   * component of your own that fills its parent and blurs what is below it. Without it they only dim there. Android
+   * does not use it: from version 12 on it blurs by itself. Keep it the same between renders.
+   */
+  blur?: ComponentType<BlurBackdropProps>
   /** The app. */
   children?: ReactNode
 }
