@@ -71,7 +71,7 @@ A layer has no `filter` while nothing covers it. React Native's blur fades out t
 
 **iOS.** The scrim draws the `blur` component under its tint. The system's blur stops working in a view that is partly transparent, so it is a sibling of the tint, and its strength is animated instead of its opacity. It sees everything below it by itself. `BlurBackdrop` turns a radius into `expo-blur`'s strength of 1 to 100.
 
-**Noise.** A square tile of coloured specks, `grain.tileSize` wide and seamless, repeated over the scrim. `react-native-svg` has no noise filter, so the tile is computed in JavaScript from `theme.grain`, with the web's formula for colour and transparency, and encoded as a PNG data URI. It is made when a scrim first needs it and kept until `grain` changes.
+**Noise.** A square tile of coloured specks, `grain.tileSize` wide and seamless, repeated over the scrim. `react-native-svg` has no noise filter, so the tile is computed in JavaScript from `theme.grain`, with the web's formula for colour and transparency, and encoded as a PNG data URI. Making it all at once took 60 to 110 ms on a server, so the `OverlayHost` makes it ahead, in small steps while the app is idle, and only where scrims blur. It is kept until `grain` changes. A modal that opens before it is ready shows its noise once it is.
 
 ## Tests
 
@@ -98,7 +98,7 @@ Tests cannot show these. The maintainer checks them in the example:
 - The edges of the screen on Android.
 - How close iOS comes to Android at the same `scrimBlur`.
 - Video and maps behind a scrim, which may not blur on Android.
-- How coarse the noise looks on dense screens, and whether making the tile delays the first modal.
+- How coarse the noise looks on dense screens, and whether making the tile is felt just after the app starts.
 
 ## Left to the builder
 
