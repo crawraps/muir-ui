@@ -20,7 +20,8 @@ export function useInSlot(view: RefObject<ViewInstance | null>, waits: boolean):
     function measure() {
       frame = requestAnimationFrame(measure)
       view.current?.measureInWindow((x, _, width) => {
-        if (width > 0 && x > IN_PLACE / 2) setMoved(true)
+        // To either side: in right-to-left apps React Native turns `left` around
+        if (width > 0 && Math.abs(x) < Math.abs(IN_PLACE) / 2) setMoved(true)
       })
     }
     return () => cancelAnimationFrame(frame)

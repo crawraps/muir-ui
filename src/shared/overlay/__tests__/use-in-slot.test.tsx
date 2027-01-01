@@ -45,6 +45,17 @@ describe('useInSlot', () => {
     expect(result.current).toBe(true)
   })
 
+  it('waits in a right-to-left app too, where `left` counts from the right', async () => {
+    box = [-IN_PLACE, 0, 400, 800]
+    const { result } = await show()
+    await frames(3)
+    expect(result.current).toBe(false)
+
+    box = inSlot
+    await frames(1)
+    expect(result.current).toBe(true)
+  })
+
   it('a view without a size is not there yet', async () => {
     box = [0, 0, 0, 0]
     const { result } = await show()
