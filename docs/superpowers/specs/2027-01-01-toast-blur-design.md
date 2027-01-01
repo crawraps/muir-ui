@@ -44,6 +44,8 @@ React Native alone cannot blur only what is behind a view.
 
 **The source on Android.** `BlurBackdrop` carries the wrapper that `expo-blur` needs, as `BlurBackdrop.Target`. On Android 12 and later the `OverlayHost` puts it around the app and the slots for modals, and leaves the toasts outside. It is there whatever `effectsQuality` is, since adding it later would mount the app anew. A component of an app's own works without a `Target`: its toasts then blur on iOS only.
 
+**The wait for the slot.** A toast is written inside the app and moved natively to the slot for toasts. One that is open on the app's first frame is inside the source for a moment, and a blur of what it is in itself draws without end and crashes the app. So on Android a toast blurs only once it is measured in its slot, and looks as it does today until then.
+
 **The toast.** Its parts, from the back:
 
 1. The blur, clipped to the toast's shape.
@@ -73,6 +75,7 @@ Written first, beside what they test:
 
 ## To check on a device
 
+- Android: the app starts with a toast that was added before its first frame, and the toast is frosted a moment later.
 - Android: touches, scrolling, sheets and the keyboard work as before inside the new wrapper.
 - Scrolling stays smooth under one toast, and under a spread stack of three.
 - The text is readable over busy and bright content, in light and dark.
