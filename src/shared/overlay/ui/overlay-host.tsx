@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { StyleSheet } from 'react-native'
+import { useMemo, useRef } from 'react'
+import { StyleSheet, type ViewInstance } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider, useResizeMode } from 'react-native-keyboard-controller'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
@@ -9,7 +9,7 @@ import { hideFromScreenReaders } from '../lib/hide-from-screen-readers'
 import { topSlot } from '../lib/modal-slots'
 import { ModalSlotsContext, OverlayContext } from '../model/overlay-context'
 import type { OverlayHostProps } from '../model/properties'
-import { ScrimEffectsContext, useHostEffects } from '../model/scrim-effects'
+import { ScrimEffectsContext, targetOf, useHostEffects } from '../model/scrim-effects'
 import { useBackButton } from '../model/use-back-button'
 import { useModalHost } from '../model/use-modal-host'
 import { BlurredLayer, useBlurBelow } from './blurred-layer'
@@ -24,7 +24,9 @@ import { ModalSlotHosts } from './modal-slot-hosts'
 export function OverlayHost({ closeLabel, back = 'internal', blur: Backdrop, children }: OverlayHostProps) {
   const { name, slots, places } = useModalHost()
   const context = useMemo(() => ({ closeLabel, toastSlot: `${name}-toast`, ...places }), [closeLabel, name, places])
-  const effects = useHostEffects(Backdrop ?? null)
+  const target = useRef<ViewInstance>(null)
+  const effects = useHostEffects(Backdrop ?? null, target)
+  const Target = targetOf(Backdrop ?? null)
   const { background } = useTheme().theme.palette
   const blur = useBlurBelow(places, 0)
   // Android fades a blurred view out towards its edges
@@ -33,6 +35,18 @@ export function OverlayHost({ closeLabel, back = 'internal', blur: Backdrop, chi
   // Only here: whichever caller unmounts first turns it off for all
   useResizeMode()
 
+  const belowToasts = (
+    <>
+      {/* Never collapsed, or its background would insert a native view and move the app there */}
+      <Animated.View collapsable={false} style={[styles.app, backdrop]}>
+        <BlurredLayer {...hideFromScreenReaders(topSlot(slots) !== -1)} below={0} places={places} style={styles.app}>
+          {children}
+        </BlurredLayer>
+      </Animated.View>
+      <ModalSlotHosts places={places} slots={slots} />
+    </>
+  )
+
   return (
     <GestureHandlerRootView>
       <KeyboardProvider>
@@ -40,13 +54,13 @@ export function OverlayHost({ closeLabel, back = 'internal', blur: Backdrop, chi
           <OverlayContext value={context}>
             <ScrimEffectsContext value={effects}>
               <ModalSlotsContext value={slots}>
-                {/* Never collapsed, or its background would insert a native view and move the app there */}
-                <Animated.View collapsable={false} style={[styles.app, backdrop]}>
-                  <BlurredLayer {...hideFromScreenReaders(topSlot(slots) !== -1)} below={0} places={places} style={styles.app}>
-                    {children}
-                  </BlurredLayer>
-                </Animated.View>
-                <ModalSlotHosts places={places} slots={slots} />
+                {Target ? (
+                  <Target ref={target} style={styles.app}>
+                    {belowToasts}
+                  </Target>
+                ) : (
+                  belowToasts
+                )}
                 <PortalHost name={context.toastSlot} style={StyleSheet.absoluteFill} />
               </ModalSlotsContext>
             </ScrimEffectsContext>

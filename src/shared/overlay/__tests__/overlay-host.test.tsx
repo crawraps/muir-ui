@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, cleanup, configure, fireEvent, render, renderHook, resetToDefaults, screen } from '@testing-library/react-native'
 import { createContext, Fragment, type ReactNode, StrictMode, useContext, useEffect } from 'react'
 import { BackHandler, Platform, Pressable, Text, View } from 'react-native'
-import { type EffectsQuality, modalStack, ThemeProvider } from '../../../index'
+import { type EffectsQuality, modalStack, type ThemeContextValue, ThemeProvider, useTheme } from '../../../index'
 import { ModalEntry } from '../../modal-stack'
-import { type ModalProps, ModalScope, OverlayHost, type OverlayHostProps, OverlayPortal, useCloseModal, useModalState, useOverlay } from '..'
+import { type BlurTargetProps, type ModalProps, ModalScope, OverlayHost, type OverlayHostProps, OverlayPortal, useCloseModal, useModalState, useOverlay } from '..'
 import { useScrimEffects } from '../model/scrim-effects'
 
 type TestModalProps = Pick<ModalProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'onOpenChangeComplete' | 'onBack' | 'allowDismissing' | 'children'> & { name: string }
@@ -44,9 +44,19 @@ function CloseButton() {
 }
 
 const Backdrop = () => null
+const AndroidBackdrop = Object.assign(() => null, { Target: (props: BlurTargetProps) => <View {...props} testID='target' /> })
+
+let theme: ThemeContextValue
 
 function Blurs() {
-  return <Text testID='blurs'>{String(useScrimEffects().blurs)}</Text>
+  theme = useTheme()
+  const { blurs, fills } = useScrimEffects()
+  return (
+    <>
+      <Text testID='blurs'>{String(blurs)}</Text>
+      <Text testID='fills'>{String(fills)}</Text>
+    </>
+  )
 }
 
 const host = (children: ReactNode, props: Partial<OverlayHostProps> = {}) => (
@@ -156,6 +166,77 @@ describe('how scrims blur', () => {
     expect(screen.getByTestId('blurs')).toHaveTextContent(blurs)
     platform.restore()
     release.mockRestore()
+  })
+})
+
+describe('what small overlays blur', () => {
+  let restore: (() => void)[] = []
+  const on = (os: 'android' | 'ios', version: number) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os)
+    const release = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version)
+    restore = [() => platform.restore(), () => release.mockRestore()]
+  }
+  afterEach(() => {
+    for (const undo of restore) undo()
+    restore = []
+  })
+
+  const components = { none: undefined, plain: Backdrop, 'with a target': AndroidBackdrop }
+
+  it.each<['android' | 'ios', number, EffectsQuality, keyof typeof components, boolean, boolean]>([
+    ['android', 31, 'high', 'with a target', true, true],
+    // Wrapped all the same, or the app would mount anew as the effects change
+    ['android', 31, 'low', 'with a target', true, false],
+    ['android', 31, 'high', 'plain', false, false],
+    ['android', 31, 'high', 'none', false, false],
+    ['android', 30, 'high', 'with a target', false, false],
+    ['ios', 26, 'high', 'with a target', false, true],
+    ['ios', 26, 'high', 'plain', false, true],
+    ['ios', 26, 'low', 'plain', false, false],
+    ['ios', 26, 'high', 'none', false, false],
+  ])('on %s %d with %s effects and a component: %s', async (os, version, quality, component, wrapped, fills) => {
+    on(os, version)
+    await render(
+      <ThemeProvider defaultEffectsQuality={quality}>
+        <OverlayHost blur={components[component]} closeLabel='Close'>
+          <Blurs />
+        </OverlayHost>
+      </ThemeProvider>,
+    )
+
+    expect(screen.queryByTestId('target') !== null).toBe(wrapped)
+    expect(screen.getByTestId('fills')).toHaveTextContent(String(fills))
+  })
+
+  it('on Android is the app and the modals, and not the toasts', async () => {
+    on('android', 31)
+    await render(host(null, { blur: AndroidBackdrop }))
+    const target = screen.getByTestId('target')
+    const inside = target.queryAll(node => node.type === 'PortalHost').map(node => node.props.name as string)
+
+    expect(target).toContainElement(screen.getByTestId('app'))
+    expect(inside).toEqual(slots().slice(0, -1))
+    expect(slots().at(-1)).toMatch(/toast$/)
+    expect(target).toHaveStyle({ flex: 1 })
+  })
+
+  it('on Android keeps the app mounted as the effects change', async () => {
+    on('android', 31)
+    const onMount = jest.fn()
+    await render(
+      <ThemeProvider defaultEffectsQuality='high'>
+        <OverlayHost blur={AndroidBackdrop} closeLabel='Close'>
+          <Mounts onMount={onMount} />
+          <Blurs />
+        </OverlayHost>
+      </ThemeProvider>,
+    )
+    await act(() => theme.setEffectsQuality('low'))
+    expect(screen.getByTestId('fills')).toHaveTextContent('false')
+    await act(() => theme.setEffectsQuality('high'))
+
+    expect(screen.getByTestId('fills')).toHaveTextContent('true')
+    expect(onMount).toHaveBeenCalledTimes(1)
   })
 })
 

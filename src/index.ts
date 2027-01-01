@@ -31,5 +31,5 @@ export {
 } from './components/toast'
 export { type Corners, useCorners, useGroupShare } from './shared/corners'
 export { type ModalBackPreview, type ModalStack, modalStack } from './shared/modal-stack'
-export { type BlurBackdropProps, type ModalProps, type OpenChangeReason, OverlayHost, type OverlayHostProps } from './shared/overlay'
+export { type BlurBackdropProps, type BlurComponent, type BlurTargetProps, type ModalProps, type OpenChangeReason, OverlayHost, type OverlayHostProps } from './shared/overlay'
 export * from './theming'

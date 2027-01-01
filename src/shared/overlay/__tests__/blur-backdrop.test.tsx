@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, render, screen } from '@testing-library/react-native'
+import { PixelRatio, Platform, type ViewInstance } from 'react-native'
 import { makeMutable } from 'react-native-reanimated'
 import { BlurBackdrop } from '../../../blur'
 import { ThemeProvider } from '../../../index'
@@ -18,6 +19,7 @@ jest.mock('expo-blur', () => {
         return createElement(View, { ...this.props, ref: this.view, testID: 'blur' })
       }
     },
+    BlurTargetView: 'BlurTargetView',
   }
 })
 
@@ -71,5 +73,53 @@ describe('BlurBackdrop', () => {
     )
 
     expect(blur().props.tint).toBe(tint)
+  })
+
+  it('on iOS has nothing of what Android needs', async () => {
+    await render(<BlurBackdrop radius={makeMutable(9)} target={{ current: null }} />, { wrapper: ThemeProvider })
+
+    expect(blur().props).not.toHaveProperty('blurTarget')
+    expect(blur().props).not.toHaveProperty('blurMethod')
+  })
+
+  describe('on Android', () => {
+    let restore: (() => void)[] = []
+    const density = (value: number) => {
+      const ratio = jest.spyOn(PixelRatio, 'get').mockReturnValue(value)
+      restore.push(() => ratio.mockRestore())
+    }
+    beforeEach(() => {
+      const platform = jest.replaceProperty(Platform, 'OS', 'android')
+      restore = [() => platform.restore()]
+    })
+    afterEach(() => {
+      for (const undo of restore) undo()
+    })
+
+    // Android's radius, as React Native's `filter` has it: (16 * 3 - 0.5) / 0.57735 is 82.27, and a strength of 2.057 / 0.1 * 4 is too
+    it.each([
+      [16, 3, 2.057],
+      [16, 1, 0.671],
+      [0, 3, 0],
+      [0.1, 1, 0],
+    ])('a radius of %d at a density of %d is as strong as the blur of a scrim', async (radius, ratio, intensity) => {
+      density(ratio)
+      await render(<BlurBackdrop radius={makeMutable(radius)} target={{ current: null }} />, { wrapper: ThemeProvider })
+
+      expect(blur().props.blurReductionFactor).toBe(0.1)
+      expect(strength()).toBeCloseTo(intensity, 2)
+    })
+
+    it('blurs its target', async () => {
+      const target = { current: {} as ViewInstance }
+      await render(<BlurBackdrop radius={makeMutable(9)} target={target} />, { wrapper: ThemeProvider })
+
+      expect(blur().props.blurTarget).toBe(target)
+      expect(blur().props.blurMethod).toBe('dimezisBlurViewSdk31Plus')
+    })
+
+    it('brings the view that it can blur', () => {
+      expect(BlurBackdrop.Target).toBe(jest.requireMock<{ BlurTargetView: unknown }>('expo-blur').BlurTargetView)
+    })
   })
 })

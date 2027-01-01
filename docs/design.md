@@ -20,7 +20,7 @@ Out: navigation, forms, icons beyond the few the components draw, storage, text 
 | --- | --- | --- |
 | `@uilim/native-ui` | Theme and all components but Frost | None |
 | `@uilim/native-ui/frost` | `Frost`, `useFrost` | `@shopify/react-native-skia` |
-| `@uilim/native-ui/blur` | `BlurBackdrop`, for scrims on iOS | `expo-blur`, optional |
+| `@uilim/native-ui/blur` | `BlurBackdrop`, for toasts, and for scrims on iOS | `expo-blur`, optional |
 
 Required peers: `react`, `react-native`, `react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`, `react-native-safe-area-context`, `react-native-svg`, `react-native-keyboard-controller`, `react-native-teleport`.
 
@@ -128,7 +128,9 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - On Android the blur is React Native's `filter`, on what lies below a scrim: the app or a host's content, and each slot for modals. Where one scrim takes over from another their shares add up to one, so the page does not get sharper or more blurred for a moment. Those layers are views of their own on every platform, or starting a blur would move the app into a new one and take the focus from an input.
 - React Native fades a blurred view out towards its edges, so the `OverlayHost` paints `palette.background` behind the app meanwhile. It needs the `ThemeProvider` around it for that.
 - On iOS React Native blurs only behind an experimental flag, so there a scrim draws the component in `<OverlayHost blur={BlurBackdrop}>` under its tint. It gets the radius as a shared value and is animated with it, since the system's blur does not work in a view that is partly transparent. `BlurBackdrop` turns the radius into `expo-blur`'s strength. Apple documents no radius, so the conversion is a guess until a device shows it.
-- `expo-blur` is not used on Android: it blurs a copy of one wrapped view, so every open modal would need a wrapper, or a dialog would hide the sheet below it.
+- `expo-blur` does not blur scrims on Android: there it blurs a copy of one wrapped view, so every open modal would need a wrapper, or a dialog would hide the sheet below it.
+- Toasts are above all of that, so one wrapper is enough for them. It is `BlurBackdrop.Target`, which the `OverlayHost` puts around the app and the slots for modals on Android 12 and later. It stays there with low effects, or the app would mount anew as they change. A component of an app's own may have a `Target` too.
+- `BlurBackdrop` is as strong on Android as the `filter` of a scrim with the same radius. `expo-blur` adds a tint there, which is kept too weak to see, and fine noise, which cannot be turned off.
 - The noise is a tile that repeats, drawn from `theme.grain` once and while the app is idle. A modal that opens earlier gets its noise late.
 - `Dialog` always opens over the page, also from a sheet or a `BottomSheetHost`. It is centred between the safe areas and above the keyboard, and scrolls its focused input into sight. When the content does not fit, the body scrolls; a long title and long button labels scroll within a share of their own, so every part stays in reach.
 - `DialogClose` around a button closes the modal it is in, also when `allowDismissing` is off. Despite its name that may be a `BottomSheet` or a `DynamicModal` as well.
@@ -173,6 +175,7 @@ type ModalStack = {
 - `autoFocus` in an overlay that is open on the app's first frame may not bring up Android's keyboard, as its content moves into the slot afterwards. No device has confirmed it.
 - Android may leave out what a view draws outside of its own window layer, such as video and maps, when it blurs the app. No device has shown it yet.
 - Android's blur fades a view out towards its edges. The app has a background against it, but a sheet under a dialog and the content of a `BottomSheetHost` do not, and may look see-through along the screen's edge.
+- On Android 12 and later with the host's `blur`, the whole app sits in a view of `expo-blur`. No device has shown yet that touches, gestures and the keyboard work in it as before.
 
 ## Order
 

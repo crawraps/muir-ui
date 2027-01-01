@@ -8,8 +8,8 @@ import { Scrim, type ScrimProps } from '../ui/scrim'
 
 let progress: SharedValue<number>
 
-const plain: ScrimEffects = { blurs: null, grain: null, Backdrop: null }
-const rich: ScrimEffects = { blurs: 'layers', grain: { uri: 'data:tile', size: 160 }, Backdrop: null }
+const plain: ScrimEffects = { blurs: null, grain: null, Backdrop: null, fills: false, target: null }
+const rich: ScrimEffects = { blurs: 'layers', grain: { uri: 'data:tile', size: 160 }, Backdrop: null, fills: false, target: null }
 
 const Backdrop = ({ radius }: BlurBackdropProps) => <Animated.View style={useAnimatedStyle(() => ({ width: radius.get() }))} testID='backdrop' />
 

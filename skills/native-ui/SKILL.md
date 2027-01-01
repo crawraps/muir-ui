@@ -31,7 +31,7 @@ function Page({ children }: { children: ReactNode }) {
 - The library does not paint the page. `Page` does, from inside `ThemeProvider`. A navigator draws its screens over it, so there set the same colour on the screens, such as with `contentStyle` in the `screenOptions` of a native stack.
 - Expo Router brings the `SafeAreaProvider`. `OverlayHost` brings `GestureHandlerRootView` and `KeyboardProvider`.
 - Anything pressable needs `OverlayHost` above it, or a `GestureHandlerRootView` where there is none, such as in a test screen.
-- To blur behind sheets and dialogs on iOS, install `expo-blur` and set `<OverlayHost blur={BlurBackdrop}>`, imported from `@uilim/native-ui/blur`. Android needs neither. Leave both out in an app without Expo's modules.
+- To blur behind toasts, and behind sheets and dialogs on iOS, install `expo-blur` and set `<OverlayHost blur={BlurBackdrop}>`, imported from `@uilim/native-ui/blur`. Sheets and dialogs on Android need neither. Leave both out in an app without Expo's modules.
 - Without Expo, `react-native-worklets/plugin` is the last Babel plugin.
 
 ## Choosing a component

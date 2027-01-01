@@ -23,7 +23,7 @@ module.exports = {
 }
 ```
 
-To blur what is behind sheets and dialogs on iOS as well, also install `expo-blur`. It needs [Expo's modules](https://docs.expo.dev/bare/installing-expo-modules/), and is optional: Android blurs without it.
+To blur what is behind toasts, and on iOS what is behind sheets and dialogs, also install `expo-blur`. It needs [Expo's modules](https://docs.expo.dev/bare/installing-expo-modules/), and is optional: behind sheets and dialogs Android blurs without it.
 
 ```sh
 npx expo install expo-blur
