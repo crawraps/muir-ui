@@ -39,6 +39,7 @@ export function useToastMotion({ id, places, inset, placement, leaving, allowDis
   const height = useSharedValue(0)
   /** From 0, out through the edge, to 1. */
   const presence = useSharedValue(0)
+  /** That of its parts. The toast itself stays opaque, or nothing in it could blur on iOS. */
   const opacity = useSharedValue(0)
   const contentOpacity = useSharedValue(0)
   /** How far a finger moved it towards the edge. */
@@ -146,12 +147,11 @@ export function useToastMotion({ id, places, inset, placement, leaving, allowDis
     const rest = inset.value + offset.value
     const out = (1 - presence.value) * (rest + height.value)
     return {
-      opacity: opacity.value,
       height: height.value,
       transform: [{ translateY: direction * (rest - out - drag.value) }, { scale: scale.value }],
     }
   })
-  const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value }))
+  const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value * opacity.value }))
 
-  return { toastStyle, contentStyle, swipe }
+  return { toastStyle, contentStyle, opacity, swipe }
 }

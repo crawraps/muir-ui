@@ -258,6 +258,7 @@ toasts.add({ type: 'error', title: 'Not saved', action: { label: 'Try again', on
 - `update(id, options)` changes a toast in place. It does not repeat the haptic, but screen readers announce the text each time it changes. For progress, keep `title` and `description` the same, and update them once at the end. `add` with the same `id` makes the toast count as new: the haptic and the announcement repeat, also with the same text. Both start the time again and keep what you leave out. `null` empties a text; an action cannot be removed, so close the toast and add another.
 - A component as `title` or `description` brings its own `Text`, and screen readers do not announce it.
 - `priority: 'high'` interrupts VoiceOver. It does nothing on Android.
+- With high effects and the host's `blur`, toasts blur what is behind them under noise, on iOS and from Android 12 on. The tokens `containerBlur` and `containerGrainOpacity` set the strengths, in `theme.components.toast` or a preset's `tokens`. A preset with a solid `containerColor` sets both to 0, or it keeps the noise.
 
 ## What the app brings
 

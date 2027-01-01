@@ -150,6 +150,16 @@ toasts.add({ title: 'Note deleted', action: { label: 'Undo', onPress: restoreNot
 
 A toast stays for 5 seconds. Set `timeout` for another time, or to 0 to keep it.
 
+With high effects and the `blur` of `OverlayHost`, toasts are frosted on iOS and on Android 12 and later. The tokens `containerBlur` and `containerGrainOpacity` set how much they blur and how strong the noise is, in the theme's `components.toast` or in a preset. For a solid toast, set both to 0:
+
+```tsx
+const presets = {
+  error: { tokens: { containerColor: '#8c1d18', titleColor: '#ffffff', containerBlur: 0, containerGrainOpacity: 0 } },
+}
+
+const toaster = <Toaster manager={toasts} presets={presets} />
+```
+
 ## Theme
 
 ```tsx

@@ -2,8 +2,12 @@ import type { ReactNode } from 'react'
 import type { HapticKind } from '../../../theming'
 
 export interface ToastTokens {
-  /** Background. */
+  /** Background. By default what is behind it shows through more where toasts blur. */
   containerColor: string
+  /** How much what is behind the toast blurs, in dp. It counts only where toasts blur: with high effects and the `blur` of the `OverlayHost`, on iOS and from Android 12 on. */
+  containerBlur: number
+  /** How strong the noise over the background is, 0–1. It is drawn only where toasts blur, also on a `containerColor` of your own. */
+  containerGrainOpacity: number
   /** The title. */
   titleColor: string
   /** The description. */

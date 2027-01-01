@@ -1,10 +1,9 @@
 import { type ReactNode, useLayoutEffect } from 'react'
-import { Image, PixelRatio, Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, { type SharedValue, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
-import { hideFromScreenReaders } from '../lib/hide-from-screen-readers'
 import { useModalSlot } from '../model/overlay-context'
 import { useScrimEffects } from '../model/scrim-effects'
-import type { GrainTile } from '../model/use-grain-tile'
+import { Noise } from './noise'
 
 export interface ScrimProps {
   /** How far what it belongs to is open, 0–1. */
@@ -45,20 +44,5 @@ export function Scrim({ progress, visible, color, blur = 0, grainOpacity = 0, on
       </Animated.View>
       {visible && onPress && <Pressable accessibilityLabel={label} accessibilityRole='button' onPress={() => onPress()} style={StyleSheet.absoluteFill} />}
     </View>
-  )
-}
-
-function Noise({ grain: { uri, size }, opacity }: { grain: GrainTile; opacity: number }) {
-  // Android repeats a picture by pixels and iOS by dp. Scaled up, a speck is as large on both
-  const scale = Platform.OS === 'android' ? PixelRatio.get() : 1
-  const side = `${100 / scale}%` as const
-  return (
-    <Image
-      {...hideFromScreenReaders(true)}
-      fadeDuration={0}
-      resizeMode='repeat'
-      source={{ uri, width: size, height: size }}
-      style={{ width: side, height: side, opacity, transform: [{ scale }], transformOrigin: 'top left' }}
-    />
   )
 }

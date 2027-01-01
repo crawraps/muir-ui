@@ -4,7 +4,7 @@ import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, { type SharedValue } from 'react-native-reanimated'
 import { joinText, textOf, withText } from '../../../shared/children'
 import { CloseIcon } from '../../../shared/icons'
-import { hideFromScreenReaders } from '../../../shared/overlay'
+import { BlurredFill, hideFromScreenReaders, useFills } from '../../../shared/overlay'
 import { typeStyle, useTheme } from '../../../theming'
 import { Button } from '../../button'
 import { BUTTON_SIZE, LIMIT, TOUCH_SIZE } from '../config/layout'
@@ -59,7 +59,10 @@ export function Toast({
 }: ToastProps) {
   const manager = useToastManager()
   const { theme, haptic } = useTheme()
-  const { containerColor, titleColor, descriptionColor, dismissColor, actionColor, shape, padding } = useToastTokens(preset?.tokens)
+  const { containerColor, containerBlur, containerGrainOpacity, titleColor, descriptionColor, dismissColor, actionColor, shape, padding } = useToastTokens(
+    preset?.tokens,
+    useFills(),
+  )
   const { fontScale } = useWindowDimensions()
 
   const close = useCallback(() => closeToast(manager, toast), [manager, toast])
@@ -69,7 +72,17 @@ export function Toast({
   }, [close, manager, id])
   const drag = useCallback((dragged: boolean) => onDrag(id, dragged), [onDrag, id])
   const leave = useCallback(() => onLeft(id), [onLeft, id])
-  const { toastStyle, contentStyle, swipe } = useToastMotion({ id, places, inset, placement, leaving, allowDismissing, onDrag: drag, onSwipeAway: swipeAway, onLeft: leave })
+  const { toastStyle, contentStyle, opacity, swipe } = useToastMotion({
+    id,
+    places,
+    inset,
+    placement,
+    leaving,
+    allowDismissing,
+    onDrag: drag,
+    onSwipeAway: swipeAway,
+    onLeft: leave,
+  })
 
   // Without its view, nothing may tell of the end of a touch
   useEffect(
@@ -141,8 +154,9 @@ export function Toast({
         onTouchEnd={release}
         onTouchStart={() => onTouch(id, true)}
         pointerEvents={reachable ? 'auto' : 'none'}
-        style={[styles.toast, placement === 'top' ? styles.top : styles.bottom, { width: width ?? '100%', borderRadius: shape, backgroundColor: containerColor }, toastStyle]}
+        style={[styles.toast, placement === 'top' ? styles.top : styles.bottom, { width: width ?? '100%', borderRadius: shape }, toastStyle]}
       >
+        <BlurredFill blur={containerBlur} color={containerColor} grainOpacity={containerGrainOpacity} opacity={opacity} />
         {/* Not one element for screen readers, which would hide the buttons in it */}
         <Pressable accessible={false} focusable={false} onPress={onPress} style={StyleSheet.absoluteFill}>
           <Animated.View

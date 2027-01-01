@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native'
 import { BottomSheet, Button, createStyles, createToastManager, Dialog, TextField, Toaster, type ToasterProps, type ToastManager, type ToastPreset } from '@uilim/native-ui'
 import { type ReactNode, useState } from 'react'
 import { ScrollView } from 'react-native'
+import { ColourfulRows } from '../colourful-page'
 
 const TEXT = 'A long text is cut, so that three toasts fit on the screen and their buttons stay in reach.'
 
@@ -159,6 +160,62 @@ export const Tokens: StoryObj<typeof Toaster> = {
   ),
 }
 
+/** Scroll the page behind them. They blur it with high effects, on iOS and from Android 12 on. */
+export const Frosted: StoryObj<typeof Toaster> = {
+  args: { timeout: 0 },
+  render: args => (
+    <FrostedPage {...args}>
+      {toasts => (
+        <>
+          <Button
+            onPress={() => {
+              toasts.add({ title: 'One' })
+              toasts.add({ title: 'Two', description: 'With a description' })
+              toasts.add({ title: 'Three', description: TEXT })
+            }}
+            variant='filled'
+          >
+            Add three
+          </Button>
+          <Button onPress={() => toasts.close()} variant='filled'>
+            Close all
+          </Button>
+        </>
+      )}
+    </FrostedPage>
+  ),
+}
+
+/** The sliders change a toast that is open. The solid one has neither blur nor noise. */
+export const FrostedTokens: StoryObj<(props: ToasterProps & { containerBlur: number; containerGrainOpacity: number }) => ReactNode> = {
+  args: { timeout: 0, containerBlur: 16, containerGrainOpacity: 0.15 },
+  argTypes: {
+    containerBlur: { control: { type: 'range', min: 0, max: 48, step: 1 } },
+    containerGrainOpacity: { control: { type: 'range', min: 0, max: 1, step: 0.05 } },
+    presets: { control: false },
+  },
+  render: ({ containerBlur, containerGrainOpacity, ...args }) => (
+    <FrostedPage
+      {...args}
+      presets={{
+        frosted: { tokens: { containerBlur, containerGrainOpacity } },
+        solid: { tokens: { containerColor: '#1b5e20', containerBlur: 0, containerGrainOpacity: 0, titleColor: '#ffffff', dismissColor: '#ffffff' } },
+      }}
+    >
+      {toasts => (
+        <>
+          <Button onPress={() => toasts.add({ type: 'frosted', title: 'Frosted' })} variant='filled'>
+            Add a frosted one
+          </Button>
+          <Button onPress={() => toasts.add({ type: 'solid', title: 'Solid' })} variant='filled'>
+            Add a solid one
+          </Button>
+        </>
+      )}
+    </FrostedPage>
+  ),
+}
+
 function Page({ children, ...args }: Omit<ToasterProps, 'children'> & { children(toasts: ToastManager): ReactNode }) {
   const styles = useStyles()
   const [manager] = useState(createToastManager)
@@ -167,6 +224,22 @@ function Page({ children, ...args }: Omit<ToasterProps, 'children'> & { children
     <Toaster {...args} manager={manager}>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps='handled'>
         {children(manager)}
+      </ScrollView>
+    </Toaster>
+  )
+}
+
+/** Rows above and below the buttons, which keeps them clear of the toasts. */
+function FrostedPage({ children, ...args }: Omit<ToasterProps, 'children'> & { children(toasts: ToastManager): ReactNode }) {
+  const [manager] = useState(createToastManager)
+
+  return (
+    <Toaster {...args} manager={manager}>
+      <ScrollView>
+        <ColourfulRows />
+        {children(manager)}
+        <ColourfulRows />
+        <ColourfulRows />
       </ScrollView>
     </Toaster>
   )

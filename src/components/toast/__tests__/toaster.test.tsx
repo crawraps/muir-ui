@@ -1,23 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, cleanup, configure, fireEvent, render, resetToDefaults, screen } from '@testing-library/react-native'
-import { Activity, type ReactElement, type ReactNode, StrictMode } from 'react'
+import { Activity, type ReactElement, type ReactNode, StrictMode, useEffect } from 'react'
 import { AccessibilityInfo, AppState, Dimensions, StyleSheet, Text, View } from 'react-native'
 import type { PanGestureActiveEvent, PanGestureConfig } from 'react-native-gesture-handler'
 import type { KeyboardHandler } from 'react-native-keyboard-controller'
-import { makeMutable } from 'react-native-reanimated'
+import Animated, { makeMutable, useAnimatedStyle } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import {
+  type BlurBackdropProps,
   createToastManager,
   Dialog,
   defaultTheme,
   type MotionStrength,
   OverlayHost,
+  type Theme,
+  type ThemeContextValue,
   ThemeProvider,
   Toaster,
   type ToasterProps,
   type ToastManager,
+  useTheme,
   useToastManager,
 } from '../../../index'
+import { alpha } from '../../../shared/color'
 
 type Pan = Record<'onActivate' | 'onUpdate' | 'onDeactivate', (event: PanGestureActiveEvent) => void> & { enabled: boolean }
 /** The swipe of each toast that was drawn, by the function that is its own. */
@@ -85,6 +90,18 @@ function Child({ seen }: { seen(manager: ToastManager): void }) {
   return null
 }
 
+const Blur = ({ radius }: BlurBackdropProps) => <Animated.View style={useAnimatedStyle(() => ({ width: radius.get() }))} testID='blur' />
+
+let quality: ThemeContextValue
+function Quality() {
+  quality = useTheme()
+  return null
+}
+function Mounts({ onMount }: { onMount(): void }) {
+  useEffect(() => onMount(), [onMount])
+  return null
+}
+
 /** Runs what waits for the UI thread, and the frames after it. */
 async function draw() {
   for (let frame = 0; frame < 4; frame++) {
@@ -131,9 +148,11 @@ const contentOf = (text: string) => above(screen.getByText(text), ({ props }) =>
 /** What the toasts are laid out in, by one of them. */
 const roomOf = (text: string) => above(rootOf(text).parent, ({ props }) => props.onLayout !== undefined)
 const styleOf = (text: string) => animated(rootOf(text))
+/** The colour behind the content of a toast, which fades for the whole of it. */
+const fillOf = (text: string) => animated(rootOf(text).queryAll(view => animated(view)?.backgroundColor !== undefined)[0]!)
 const placeOf = (text: string) => {
-  const { transform, height, opacity } = styleOf(text)
-  return { y: Math.round(transform[0].translateY), scale: Number(transform[1].scale.toFixed(3)), height, opacity }
+  const { transform, height } = styleOf(text)
+  return { y: Math.round(transform[0].translateY), scale: Number(transform[1].scale.toFixed(3)), height, opacity: fillOf(text).opacity }
 }
 /** Portals draw in place here, so only the toast itself says something. */
 function isReachable(text: string) {
@@ -485,7 +504,9 @@ describe('the manager and its Toaster', () => {
     await rerender(ui('visible'))
     await wait(3000)
     expect(screen.queryByText('goes')).toBeNull()
-    expect(placeOf('stays')).toMatchObject({ y: compact, opacity: 1 })
+    expect(placeOf('stays').y).toBe(compact)
+    // Not the fill's: in Jest, Reanimated shows a view's first style again after its screen was hidden
+    expect(animated(contentOf('stays')).opacity).toBe(1)
   })
 
   it('keeps the heights while its screen is hidden', async () => {
@@ -679,7 +700,8 @@ describe('content', () => {
       </ThemeProvider>,
     )
     await add('Saved', { type: 'info', action: { label: 'Undo', onPress: () => undefined } })
-    expect(styleOf('Saved')).toMatchObject({ borderRadius: 3, backgroundColor: '#222222' })
+    expect(styleOf('Saved')).toMatchObject({ borderRadius: 3 })
+    expect(fillOf('Saved').backgroundColor).toBe('#222222')
     expect(animated(contentOf('Saved'))).toMatchObject({ padding: 2 })
     expect(screen.getByText('Saved')).toHaveStyle({ color: '#111111' })
     expect(screen.getByText('Undo')).toHaveStyle({ color: '#333333' })
@@ -699,6 +721,109 @@ describe('content', () => {
     await layout(roomOf('Title'), 300)
     expect(screen.getByText('Title').props.numberOfLines).toBe(1)
     expect(screen.getByText('Text').props.numberOfLines).toBe(1)
+  })
+})
+
+describe('behind a toast', () => {
+  const solid = { containerColor: '#222222', containerBlur: 0, containerGrainOpacity: 0 }
+  const look = (text: string) => ({
+    color: fillOf(text).backgroundColor,
+    blur: rootOf(text).queryAll(view => view.props.testID === 'blur')[0]?.props.jestAnimatedStyle.value.width,
+    noise: rootOf(text)
+      .queryAll(view => view.type === 'Image')
+      .map(noise => StyleSheet.flatten(noise.props.style).opacity)[0],
+  })
+  const plain = { color: alpha(colors.background, defaultTheme.opacity.xl), blur: undefined, noise: undefined }
+  const frosted = { color: alpha(colors.background, defaultTheme.opacity.s), blur: 16, noise: 0.15 }
+
+  interface FrostedAppProps {
+    blur?: typeof Blur
+    toast?: (theme: Theme) => object
+  }
+  const frostedApp = ({ blur = Blur, toast }: FrostedAppProps = {}) => {
+    const theme = { palette: colors, components: toast && { toast } }
+    return (
+      <ThemeProvider defaultEffectsQuality='high' defaultMotionStrength='none' themes={{ light: theme, dark: theme }}>
+        <OverlayHost blur={blur} closeLabel='Close'>
+          <Toaster manager={manager} presets={{ solid: { tokens: solid } }} timeout={0}>
+            <Quality />
+          </Toaster>
+        </OverlayHost>
+      </ThemeProvider>
+    )
+  }
+
+  const original = { request: globalThis.requestIdleCallback, cancel: globalThis.cancelIdleCallback }
+  beforeEach(() => {
+    // The noise is drawn while the app is idle
+    globalThis.requestIdleCallback = callback => setTimeout(() => callback({ didTimeout: false, timeRemaining: () => 50 }), 0) as never
+    globalThis.cancelIdleCallback = handle => clearTimeout(handle as never)
+  })
+  afterEach(async () => {
+    await cleanup()
+    globalThis.requestIdleCallback = original.request
+    globalThis.cancelIdleCallback = original.cancel
+  })
+
+  it('is a nearly opaque colour where nothing blurs', async () => {
+    await show(toaster({ timeout: 0 }))
+    await add('a')
+
+    expect(look('a')).toEqual(plain)
+  })
+
+  it('is a blur under a light colour and noise where that works', async () => {
+    await show(frostedApp())
+    await add('a')
+    await wait(500)
+
+    expect(look('a')).toEqual(frosted)
+    // They are cut to its shape
+    expect(styleOf('a')).toMatchObject({ overflow: 'hidden', borderRadius: defaultTheme.shape.medium })
+  })
+
+  it('takes its tokens from the theme, then from its preset', async () => {
+    await show(frostedApp({ toast: theme => ({ containerBlur: theme.blur.l, containerGrainOpacity: 0.3 }) }))
+    await add('a')
+    await add('b', { type: 'solid' })
+    await wait(500)
+
+    expect(look('a')).toEqual({ ...frosted, blur: 24, noise: 0.3 })
+    expect(look('b')).toEqual({ color: '#222222', blur: undefined, noise: undefined })
+  })
+
+  it('changes with an update and with the effects, and the content stays mounted', async () => {
+    const onMount = jest.fn()
+    await show(frostedApp())
+    const id = await add('a', { description: <Mounts onMount={onMount} /> })
+    await wait(500)
+    await run(() => manager.update(id, { type: 'solid' }))
+    expect(look('a')).toEqual({ color: '#222222', blur: undefined, noise: undefined })
+    await run(() => manager.update(id, { type: 'other' }))
+    expect(look('a')).toEqual(frosted)
+
+    await run(() => quality.setEffectsQuality('low'))
+    expect(look('a')).toEqual(plain)
+    await run(() => quality.setEffectsQuality('high'))
+    await wait(500)
+    expect(look('a')).toEqual(frosted)
+    expect(onMount).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not blur for the one that waits out of sight', async () => {
+    await show(frostedApp())
+    for (const title of ['a', 'b', 'c', 'd']) await add(title)
+    await wait(500)
+
+    expect(['a', 'b', 'c', 'd'].map(title => look(title).blur)).toEqual([0, 16, 16, 16])
+  })
+
+  it('fades the content with it', async () => {
+    await show(frostedApp())
+    for (const title of ['a', 'b', 'c', 'd']) await add(title)
+    await press('d')
+
+    expect(['a', 'b'].map(title => animated(contentOf(title)).opacity)).toEqual([0, 1])
   })
 })
 
@@ -846,7 +971,7 @@ describe('stack', () => {
   it('a toast enters through its edge, and leaves through it', async () => {
     await show(toaster({ timeout: 0 }, 'full'))
     const id = await add('a')
-    expect(styleOf('a').opacity).toBe(1)
+    expect(placeOf('a').opacity).toBe(1)
     expect(placeOf('a').y).toBeLessThan(-40)
     await wait(2000)
     expect(placeOf('a').y).toBe(compact)

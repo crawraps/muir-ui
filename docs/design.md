@@ -12,7 +12,7 @@ Out: navigation, forms, icons beyond the few the components draw, storage, text 
 
 **Built in 0.1.0:** the theme, `OverlayHost`, `Button`, `Group`, `TextField`, `List` with its three rows, `Pane`, both loaders, `BottomSheet` with its host, `Dialog`, `ConfirmDialog`, `DynamicModal` and `Toaster`. The rest of this document's components and `/frost` come later.
 
-**Built since:** blur and noise in scrims, with `/blur`.
+**Built since:** blur and noise in scrims and toasts, with `/blur`.
 
 ## Entry points
 
@@ -142,6 +142,9 @@ On the web, consumers set CSS properties such as `--button-shape`. Here each com
 - `add` with the id of an open toast changes the options it is given, in place, as in Base UI. The toast counts as new: its time starts, its haptic plays and it is announced. Its `onClose` stays, unless that `add` gives another; the old one then never runs. `update` changes only what it is given too, and starts the time again, but does not repeat the haptic. A changed text is announced.
 - The time of a toast starts once it is among the three that show, and goes on if newer ones push it back. In Base UI it starts with `add`, so a toast could be gone before anyone saw it. It stops while a press has the stack spread, while a finger is on a toast and while the app is in the background.
 - A preset restyles its kind of toast with `tokens`, so an error can have other colours than the rest.
+- A toast blurs what is behind it, under its own colour and fine noise. The tokens `containerColor`, `containerBlur` and `containerGrainOpacity` of `toast` set it. That is with high effects and the host's `blur`, on iOS and on Android 12 and later. Elsewhere a toast is nearly opaque, so `containerColor` has two defaults. A solid colour hides the blur but not the noise, so a solid toast sets both to 0.
+- A toast that fades behind others does not fade as a whole, as the system's blur on iOS does not work in a view that is partly transparent. Its colour and its content fade, and the radius of its blur follows.
+- On Android a toast blurs only once it is measured in its slot. It is written inside the app and moved out natively, so one that is open on the app's first frame is inside the `Target` for a moment, and blurring what it is in itself would draw without end.
 - An option of a toast beats its preset in `presets`, by its `type`, and a preset beats the `Toaster`. A `timeout` of 0 keeps a toast.
 - A toast is at most a third as tall as the room on the screen, so a spread stack fits. A longer text is cut, and the buttons stay. It is announced in full. The room ends at the keyboard while that is open. Each text keeps a line, so with hardly any room, as in landscape with the keyboard open, a spread stack may still reach past the edge.
 - `modalStack` lists the open overlays, latest last:
