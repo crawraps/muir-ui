@@ -1,9 +1,11 @@
-import { type ReactNode, useContext, useId, useLayoutEffect, useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { type ReactNode, type Ref, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { StyleSheet, View, type ViewInstance } from 'react-native'
 import { Portal } from 'react-native-teleport'
 import { hideFromScreenReaders } from '../lib/hide-from-screen-readers'
 import { slotOf, topSlot } from '../lib/modal-slots'
 import { type ModalHost, ModalSlotContext, ModalSlotsContext, useOverlay } from '../model/overlay-context'
+import { useScrimEffects } from '../model/scrim-effects'
+import { IN_PLACE, InSlotContext, useInSlot } from '../model/use-in-slot'
 
 interface ModalPortalProps {
   layer: 'modal'
@@ -31,11 +33,18 @@ interface ToastPortalProps {
  * A modal's children mount one render after it, once it has a slot, so their refs are empty in its own first effects.
  */
 export function OverlayPortal(props: ModalPortalProps | ToastPortalProps): ReactNode {
+  return props.layer === 'modal' ? <ModalPortal {...props} /> : <ToastPortal {...props} />
+}
+
+function ToastPortal({ children }: ToastPortalProps) {
   const { toastSlot } = useOverlay()
-  if (props.layer === 'modal') return <ModalPortal {...props} />
+  const waits = useScrimEffects().target !== null
+  const view = useRef<ViewInstance>(null)
+  const inSlot = useInSlot(view, waits)
+
   return (
-    <Slotted hidden={false} slot={toastSlot}>
-      {props.children}
+    <Slotted hidden={false} ref={view} slot={toastSlot} waits={waits}>
+      <InSlotContext value={inSlot}>{children}</InSlotContext>
     </Slotted>
   )
 }
@@ -83,10 +92,19 @@ function ModalPlace({ modal, open, drawn, places: { placeModal, releaseModal } }
   return null
 }
 
-function Slotted({ slot, hidden, children }: { slot: string; hidden: boolean; children: ReactNode }) {
+interface SlottedProps {
+  slot: string
+  hidden: boolean
+  /** Whether `useInSlot` watches the view. */
+  waits?: boolean
+  ref?: Ref<ViewInstance>
+  children: ReactNode
+}
+
+function Slotted({ slot, hidden, waits, ref, children }: SlottedProps) {
   return (
-    <Portal hostName={slot} style={styles.inPlace}>
-      <View {...hideFromScreenReaders(hidden)} collapsable={false} pointerEvents='box-none' style={StyleSheet.absoluteFill}>
+    <Portal hostName={slot} style={waits ? styles.farInPlace : styles.inPlace}>
+      <View {...hideFromScreenReaders(hidden)} collapsable={false} pointerEvents='box-none' ref={ref} style={StyleSheet.absoluteFill}>
         {children}
       </View>
     </Portal>
@@ -96,4 +114,5 @@ function Slotted({ slot, hidden, children }: { slot: string; hidden: boolean; ch
 const styles = StyleSheet.create({
   // Only seen until the content is moved: in its slot it is no longer inside this view
   inPlace: { opacity: 0 },
+  farInPlace: { opacity: 0, left: IN_PLACE },
 })

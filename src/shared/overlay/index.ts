@@ -7,6 +7,7 @@ export { type ModalHost, useModalSlot, useOverlay } from './model/overlay-contex
 export type { BlurBackdropProps, BlurComponent, BlurTargetProps, ModalProps, OpenChangeReason, OverlayHostProps } from './model/properties'
 export { useScrimEffects } from './model/scrim-effects'
 export { useFocusedInput } from './model/use-focused-input'
+export { useFills } from './model/use-in-slot'
 export { useKeyboardHeight } from './model/use-keyboard-height'
 export { useModalHost } from './model/use-modal-host'
 export { type ModalStateOptions, useModalState } from './model/use-modal-state'
